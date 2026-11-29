@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MixCup – Tournoi qui brasse</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MixCup"><meta name="theme-color" content="#8338ec"><link rel="apple-touch-icon" id="ic">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root{--bg1:#ffe66d;--bg2:#ff9fb2;--card:#fff;--ink:#2b2d42;--soft:#f1f3ff;--a:#3a86ff;--b:#ff6b35;--ok:#2ec4b6;--pur:#8338ec;--pink:#ff006e;--line:#2b2d42;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg1:#1d1b4b;--bg2:#4a1a5e;--card:#2a2850;--ink:#f4f4ff;--soft:#38356b;--line:#0d0c24}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{font-family:Fredoka,"Trebuchet MS",system-ui,sans-serif;color:var(--ink);background:linear-gradient(160deg,var(--bg1),var(--bg2)) fixed;padding:10px 10px 84px;font-size:17px}
+h1{margin:0;font-size:34px;letter-spacing:1px;text-align:center}
+h1 span{display:inline-block;transform:rotate(-4deg)}
+.sub{text-align:center;margin:2px 0 12px;font-weight:600}
+.card{background:var(--card);border:3px solid var(--line);border-radius:20px;padding:12px 14px;margin-bottom:12px;box-shadow:0 5px 0 var(--line)}
+.card h2{margin:0 0 8px;font-size:20px}
+button{font:inherit;font-weight:700;border:3px solid var(--line);border-radius:14px;padding:9px 14px;background:var(--soft);color:var(--ink);box-shadow:0 3px 0 var(--line);cursor:pointer}
+button:active{transform:translateY(3px);box-shadow:none}
+.big{background:var(--pink);color:#fff;font-size:22px;width:100%;padding:14px}
+.go{background:var(--ok);color:#06302b}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stp{display:flex;align-items:center;justify-content:space-between;background:var(--soft);border-radius:14px;padding:6px 8px;gap:6px}
+.stp b{font-size:26px;min-width:34px;text-align:center}
+.stp button{width:42px;height:42px;padding:0;font-size:24px;background:var(--a);color:#fff}
+.stp small{display:block;line-height:1.1;font-weight:600;font-size:14px}
+input[type=text]{font:inherit;flex:1;min-width:0;border:3px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--card);color:var(--ink)}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mode{padding:10px 6px;font-size:15px;text-align:center;line-height:1.2}
+.mode.on{background:var(--pur);color:#fff}
+.mode i{display:block;font-size:26px;font-style:normal}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.chip{display:flex;align-items:center;gap:6px;background:var(--soft);border:2px solid var(--line);border-radius:30px;padding:3px 6px 3px 12px;font-weight:600}
+.chip button{padding:2px 8px;border-width:2px;box-shadow:none;font-size:15px}
+.lv{background:#ffd23f;color:#2b2d42}
+.msg{background:#fff3b0;color:#2b2d42;border:2px dashed var(--line);border-radius:12px;padding:8px 10px;margin:8px 0;font-weight:600}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.top h2{margin:0;font-size:24px}
+.nav{width:46px;height:46px;padding:0;font-size:22px}
+.timer{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--ink);color:var(--bg1);border-radius:20px;border:3px solid var(--line);padding:6px 12px;margin-bottom:12px}
+.timer .t{font-size:52px;font-weight:700;letter-spacing:2px;font-variant-numeric:tabular-nums}
+.timer.end{background:var(--pink);color:#fff;animation:bl .5s infinite alternate}
+@keyframes bl{to{filter:brightness(1.4)}}
+.match{background:var(--card);border:3px solid var(--line);border-radius:20px;margin-bottom:12px;overflow:hidden;box-shadow:0 5px 0 var(--line)}
+.match .ct{background:var(--c);color:#fff;font-weight:700;padding:4px 14px;font-size:18px}
+.mb{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;padding:10px}
+.team{border-radius:14px;padding:8px 10px;font-weight:600;line-height:1.35;min-height:70px}
+.team.a{background:#d6e6ff;color:#12305f;border:2px solid var(--a)}
+.team.b{background:#ffe0d2;color:#5c2209;border:2px solid var(--b)}
+.team u{display:block;text-decoration:none;font-size:13px;font-weight:700;opacity:.7}
+.sc{display:flex;align-items:center;gap:4px;font-size:26px;font-weight:700}
+.sc input{width:62px;height:58px;font:inherit;font-size:28px;font-weight:700;text-align:center;border:3px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)}
+.rest{background:var(--soft);border:3px dashed var(--line);border-radius:16px;padding:8px 12px;margin-bottom:12px;font-weight:600}
+table{width:100%;border-collapse:separate;border-spacing:0 5px;font-size:16px}
+th{font-size:13px;text-align:center;padding:2px}
+td{background:var(--soft);padding:8px 4px;text-align:center;font-weight:600}
+td:first-child{border-radius:12px 0 0 12px;width:38px;font-size:19px}
+td:last-child{border-radius:0 12px 12px 0}
+td.n{text-align:left;padding-left:8px}
+td.p{background:var(--pur);color:#fff;font-size:20px;font-weight:700}
+tr.p1 td:first-child{background:#ffd23f;color:#2b2d42}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:3px solid var(--line)}
+.tabs button{flex:1;font-size:16px;padding:10px 4px}
+.tabs button.on{background:var(--a);color:#fff}
+.small{font-size:14px;opacity:.85}
+.ov{position:fixed;inset:0;background:rgba(20,20,50,.65);display:flex;align-items:center;justify-content:center;padding:20px;z-index:99}
+.dlg{background:var(--card);border:3px solid var(--line);border-radius:22px;padding:18px;max-width:420px;box-shadow:0 6px 0 var(--line);text-align:center;font-weight:600}
+.dlg .row{justify-content:center;margin-top:14px}
+</style></head><body>
+<div id="app"></div><div id="modal"></div>
+<script>
+const COL=["#3a86ff","#ff006e","#2ec4b6","#8338ec","#fb5607","#2a9d8f","#e76f51","#118ab2"];
+const LV=["","⭐","⭐⭐","⭐⭐⭐","⭐⭐⭐⭐","⭐⭐⭐⭐⭐"];
+const DEF={players:[],k:5,courts:2,rounds:6,minutes:5,mode:"rand",R:[],cur:0,tab:"setup"};
+let S=Object.assign({},DEF);
+try{const s=localStorage.getItem("mixcup");if(s)S=Object.assign({},DEF,JSON.parse(s))}catch(e){}
+const save=()=>{try{localStorage.setItem("mixcup",JSON.stringify(S))}catch(e){}};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const N=()=>S.players.length;
+const M=()=>Math.min(S.courts,Math.floor(N()/(2*S.k)));
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const chunk=(a,k)=>{const r=[];for(let i=0;i<a.length;i+=k)r.push(a.slice(i,i+k));return r};
+
+/* ---------- stats ---------- */
+function stats(){
+  const st=S.players.map(()=>({pts:0,pm:0,pe:0,j:0,v:0,n:0,d:0}));
+  S.R.forEach(r=>r.m.forEach(m=>{
+    if(m.sa==null||m.sb==null)return;
+    const w=m.sa>m.sb?[4,1]:m.sa<m.sb?[1,4]:[2,2];
+    m.a.forEach(i=>{const s=st[i];s.pts+=w[0];s.pm+=m.sa;s.pe+=m.sb;s.j++;if(w[0]==4)s.v++;else if(w[0]==2)s.n++;else s.d++});
+    m.b.forEach(i=>{const s=st[i];s.pts+=w[1];s.pm+=m.sb;s.pe+=m.sa;s.j++;if(w[1]==4)s.v++;else if(w[1]==2)s.n++;else s.d++});
+  }));
+  return st;
+}
+const strength=(i,st)=>(S.players[i].lv*0.8*2+st[i].pts)/(2+st[i].j);
+function hist(){
+  const n=N(),z=()=>Array.from({length:n},()=>Array(n).fill(0));
+  const h={mate:z(),opp:z(),g:Array(n).fill(0)};
+  S.R.forEach(r=>r.m.forEach(m=>{
+    [m.a,m.b].forEach(t=>t.forEach(x=>{h.g[x]++;t.forEach(y=>{if(x!=y)h.mate[x][y]++})}));
+    m.a.forEach(x=>m.b.forEach(y=>{h.opp[x][y]++;h.opp[y][x]++}));
+  }));
+  return h;
+}
+
+/* ---------- génération d'un tour ---------- */
+function genRound(){
+  const n=N(),k=S.k,m=M(),h=hist(),st=stats(),tn=2*m;
+  const all=[...Array(n).keys()];
+  const ids=all.map(i=>({i,g:h.g[i]+Math.random()*.5})).sort((a,b)=>a.g-b.g).slice(0,tn*k).map(o=>o.i);
+  const rest=all.filter(i=>!ids.includes(i));
+  const real=ids.map(i=>strength(i,st));
+  let best=null,bc=1e9;
+  for(let t=0;t<400;t++){
+    let teams;
+    if(S.mode=="rand"){teams=chunk(shuf(ids.slice()),k)}
+    else{
+      const s=ids.slice().sort((x,y)=>(strength(y,st)+Math.random()*.7)-(strength(x,st)+Math.random()*.7));
+      if(S.mode=="eq"){
+        teams=Array.from({length:tn},()=>[]);
+        s.forEach((p,x)=>{const r=Math.floor(x/tn);let c=x%tn;if(r%2)c=tn-1-c;teams[c].push(p)});
+        shuf(teams);
+      }else teams=chunk(s,k);
+    }
+    let c=0;
+    teams.forEach(tm=>tm.forEach(a=>tm.forEach(b=>{if(a<b)c+=h.mate[a][b]*3})));
+    const sum=tm=>tm.reduce((q,i)=>q+strength(i,st),0);
+    for(let j=0;j<m;j++){
+      const A=teams[2*j],B=teams[2*j+1];
+      A.forEach(a=>B.forEach(b=>c+=h.opp[a][b]));
+      if(S.mode=="eq")c+=Math.abs(sum(A)-sum(B))*2;
+    }
+    if(c<bc){bc=c;best=teams}
+  }
+  const ms=[];
+  for(let j=0;j<m;j++)ms.push({a:best[2*j],b:best[2*j+1],sa:null,sb:null});
+  S.R.push({m:ms,rest});
+}
+
+/* ---------- minuteur ---------- */
+let T={rem:0,run:false,id:null,end:false},AC=null;
+const tReset=()=>{clearInterval(T.id);T={rem:S.minutes*60,run:false,id:null,end:false}};
+function beep(){
+  try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    [0,.4,.8,1.3].forEach((d,i)=>{
+      const o=AC.createOscillator(),g=AC.createGain();
+      o.type="square";o.frequency.value=i==3?1100:760;
+      g.gain.setValueAtTime(.25,AC.currentTime+d);g.gain.setValueAtTime(0,AC.currentTime+d+(i==3?.8:.25));
+      o.connect(g);g.connect(AC.destination);o.start(AC.currentTime+d);o.stop(AC.currentTime+d+1);
+    });
+  }catch(e){}
+  try{navigator.vibrate&&navigator.vibrate([300,100,300,100,600])}catch(e){}
+}
+function tToggle(){
+  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume()}catch(e){}
+  if(T.run){clearInterval(T.id);T.run=false;return tDraw()}
+  if(T.rem<=0)tReset();
+  T.run=true;T.end=false;
+  T.id=setInterval(()=>{
+    T.rem--;
+    if(T.rem<=0){T.rem=0;T.run=false;T.end=true;clearInterval(T.id);beep()}
+    tDraw();
+  },1000);
+  tDraw();
+}
+function tDraw(){
+  const e=document.getElementById("tm");if(!e)return;
+  const r=T.rem,s=String(Math.floor(r/60)).padStart(2,"0")+":"+String(r%60).padStart(2,"0");
+  document.getElementById("tt").textContent=T.end?"TEMPS ! 🔔":s;
+  document.getElementById("tb").textContent=T.run?"⏸ Pause":(T.rem<S.minutes*60&&T.rem>0?"▶ Reprendre":"▶ Départ");
+  e.classList.toggle("end",T.end);
+}
+
+/* ---------- actions ---------- */
+function adj(k,d,min,max){S[k]=Math.max(min,Math.min(max,S[k]+d));if(k=="minutes")tReset();save();render()}
+function newT(){
+  ask("Nouveau tournoi avec les mêmes joueurs ?<br>Les scores actuels seront effacés (pense à les télécharger).",()=>{S.R=[];S.cur=0;S.tab="setup";tReset();save();render()},"Nouveau tournoi");
+}
+function setMode(m){S.mode=m;save();render()}
+function addP(){
+  const e=document.getElementById("nm");
+  e.value.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).forEach(x=>{if(S.players.length<30)S.players.push({name:x,lv:3})});
+  e.value="";save();render();document.getElementById("nm").focus();
+}
+function demo(){
+  "Léo,Emma,Lucas,Jade,Hugo,Lina,Nathan,Inès,Tom,Chloé,Adam,Zoé,Noah,Mila,Enzo,Léa,Louis,Anna,Gabin,Rose".split(",").forEach(x=>S.players.push({name:x,lv:1+Math.floor(Math.random()*5)}));
+  save();render();
+}
+function delP(i){S.players.splice(i,1);save();render()}
+function lvP(i){S.players[i].lv=S.players[i].lv%5+1;save();render()}
+function start(){
+  S.R=[];S.cur=0;genRound();S.tab="games";tReset();save();render();
+}
+function reset(){
+  ask("🗑 Tout effacer ?<br>Joueurs, réglages et résultats seront supprimés.",()=>{S=Object.assign({},DEF,{players:[],R:[]});tReset();save();render()},"Tout effacer");
+}
+function eff(i,st){return Math.max(1,Math.min(5,Math.round(strength(i,st)/0.8)))}
+function goR(d){
+  const n=S.cur+d;
+  if(n<0||n>=S.R.length)return;
+  S.cur=n;tReset();save();render();
+}
+let CB=null;
+const APPURL=(/^https?:/.test(location.protocol)&&!/claude/i.test(location.hostname))?location.href.split("#")[0]:"https://claude.ai/artifact/MsrTdnWFTdzZBVqfELD1SG";
+function drawQR(t){const e=document.getElementById("qr");e.innerHTML="";try{new QRCode(e,{text:t||" ",width:240,height:240,correctLevel:QRCode.CorrectLevel.M})}catch(x){e.textContent="QR code indisponible (connexion ?)"}}
+function showQR(){
+  document.getElementById("modal").innerHTML=`<div class="ov"><div class="dlg" style="width:100%;max-width:380px"><h2 style="margin:0 0 10px">📱 Partager MixCup</h2><div id="qr" style="background:#fff;padding:12px;border-radius:14px;display:inline-block;border:3px solid var(--line)"></div><p class="small">Scanne ce code avec l’appareil photo de l’autre tablette, puis ouvre le lien.</p><input type="text" id="qu" value="${APPURL}" oninput="drawQR(this.value)" style="width:100%;font-size:13px"><div class="row"><button class="big" style="width:auto;font-size:18px;padding:10px 24px" onclick="ok(false)">Fermer</button></div></div></div>`;
+  drawQR(APPURL);
+}
+function ask(t,fn,yes){CB=fn;document.getElementById("modal").innerHTML=`<div class="ov"><div class="dlg">${t}<div class="row"><button onclick="ok(false)">Annuler</button><button class="big" style="width:auto;font-size:18px;padding:10px 18px" onclick="ok(true)">${yes||"Oui"}</button></div></div></div>`}
+function ok(y){document.getElementById("modal").innerHTML="";const f=CB;CB=null;if(y&&f)f()}
+function doNext(){genRound();S.cur=S.R.length-1;tReset();save();render()}
+function nextR(){
+  if(S.cur<S.R.length-1)return goR(1);
+  if(S.R[S.cur].m.some(m=>m.sa==null||m.sb==null))return ask("Tous les scores de ce tour ne sont pas rentrés. Continuer quand même ?",doNext,"Continuer");
+  doNext();
+}
+function sc(r,j,side,v){
+  S.R[r].m[j][side]=v===""?null:Math.max(0,parseInt(v)||0);
+  save();render();
+}
+function tab(t){S.tab=t;render()}
+
+/* ---------- vues ---------- */
+function stp(key,label,min,max,sub){
+  return `<div class="stp"><button onclick="adj('${key}',-1,${min},${max})">−</button><div style="text-align:center"><b>${S[key]===0&&key=="minutes"?"–":S[key]}</b><small>${label}${sub?"<br>"+sub:""}</small></div><button onclick="adj('${key}',1,${min},${max})">+</button></div>`;
+}
+function setup(){
+  const n=N(),k=S.k,m=M(),bal=S.mode!="rand",st=stats();
+  let info="";
+  if(n<2*k)info=`Il faut au moins <b>${2*k}</b> joueurs pour ${k} contre ${k} (tu en as ${n}).`;
+  else info=`➜ <b>${m}</b> match${m>1?"s":""} par tour (${k} contre ${k}), <b>${n-2*k*m}</b> joueur(s) au repos/arbitrage par tour.${m<S.courts?` (Seulement ${m} terrain${m>1?"s":""} utile${m>1?"s":""}.)`:""}`;
+  return `<h1><span>🔀 Mix</span><span style="color:var(--pink)">Cup</span> 🏆</h1>
+  <p class="sub">Le tournoi où on change d’équipe à chaque match !</p>
+  <p style="text-align:center;margin:0 0 12px"><button onclick="showQR()">📱 QR code pour partager l’appli</button></p>
+  <div class="card"><h2>1. Les joueurs (${n}/30${n>=30?" – maximum atteint":""})</h2>
+  <div class="row"><input type="text" id="nm" placeholder="Prénom (ou plusieurs séparés par une virgule)" onkeydown="if(event.key=='Enter')addP()"><button class="go" onclick="addP()">➕ Ajouter</button></div>
+  <div class="chips">${S.players.map((p,i)=>`<div class="chip">${esc(p.name)}${bal?` <button class="lv" onclick="lvP(${i})" title="Niveau">${LV[eff(i,st)]}</button>`:""}<button onclick="delP(${i})">✕</button></div>`).join("")}</div>
+  ${bal?`<p class="small">Les ⭐ évoluent au fil des matchs selon les résultats de chacun. Tu peux aussi toucher les ⭐ d’un joueur pour corriger son niveau de départ.</p>`:""}
+  ${n?"":`<p><button onclick="demo()" class="small">Essayer avec 20 élèves de test</button></p>`}</div>
+  <div class="card"><h2>2. Le format</h2><div class="grid2">
+  ${stp("k","joueurs / équipe",1,11)}${stp("courts","terrains",1,8)}
+  ${stp("rounds","tours (matchs)",1,20)}${stp("minutes","min. par match",0,30,S.minutes?"":"sans minuteur")}</div></div>
+  <div class="card"><h2>3. Les équipes</h2><div class="modes">
+  <button class="mode ${S.mode=="rand"?"on":""}" onclick="setMode('rand')"><i>🎲</i>Aléatoires<br><span class="small">on brasse un max</span></button>
+  <button class="mode ${S.mode=="eq"?"on":""}" onclick="setMode('eq')"><i>⚖️</i>Équilibrées entre elles<br><span class="small">équipes de même force</span></button>
+  <button class="mode ${S.mode=="in"?"on":""}" onclick="setMode('in')"><i>🧩</i>Équilibrées en leur sein<br><span class="small">même niveau dans l’équipe</span></button></div></div>
+  <div class="msg">${info}</div>
+  ${S.R.length?`<div class="card"><h2>Tournoi en cours</h2><p class="small">Les changements de temps, de tours et de joueurs s’appliquent tout de suite. Le nombre de joueurs par équipe, de terrains et le mode s’appliquent aux prochains tours.</p><div class="row"><button class="go" onclick="tab('games')">⬅ Reprendre le tournoi</button><button onclick="newT()" style="background:#ffd23f">🔁 Nouveau tournoi (mêmes joueurs)</button><button onclick="reset()" style="background:#ffb4a2">🗑 Tout effacer</button></div></div>`:`<button class="big" ${n<2*k?"disabled style='opacity:.5'":""} onclick="${n<2*k?"":"start()"}">🚀 Lancer le tournoi</button>`}
+  <details class="card"><summary style="font-weight:700;font-size:18px;cursor:pointer">📲 Mettre l’appli sur l’écran d’accueil</summary><p><b>Tablette Android (Chrome) :</b> menu ⋮ en haut à droite → « Ajouter à l’écran d’accueil » (ou « Installer l’application »).</p><p><b>iPad (Safari) :</b> bouton Partager ⬆️ → « Sur l’écran d’accueil ».</p><p class="small">Une icône MixCup 🏆 apparaît alors comme une vraie appli.</p></details>`;
+}
+function games(){
+  const r=S.R[S.cur],nm=i=>esc(S.players[i].name);
+  const last=S.cur==S.R.length-1,fin=S.R.length>=S.rounds&&last;
+  return `<div class="top"><button class="nav" onclick="goR(-1)">◀</button><h2>Tour ${S.cur+1} / ${S.rounds}</h2><button class="nav" onclick="goR(1)" ${last?"disabled style='opacity:.3'":""}>▶</button></div>
+  ${S.minutes?`<div class="timer" id="tm"><div class="t" id="tt"></div><div class="row"><button id="tb" class="go" onclick="tToggle()"></button><button onclick="tReset();tDraw()">↺</button></div></div>`:""}
+  ${r.m.map((m,j)=>`<div class="match" style="--c:${COL[j%COL.length]}"><div class="ct">Terrain ${j+1}</div><div class="mb">
+  <div class="team a"><u>ÉQUIPE BLEUE</u>${m.a.map(nm).join("<br>")}</div>
+  <div class="sc"><input type="number" inputmode="numeric" min="0" value="${m.sa??""}" onchange="sc(${S.cur},${j},'sa',this.value)">–<input type="number" inputmode="numeric" min="0" value="${m.sb??""}" onchange="sc(${S.cur},${j},'sb',this.value)"></div>
+  <div class="team b"><u>ÉQUIPE ORANGE</u>${m.b.map(nm).join("<br>")}</div></div></div>`).join("")}
+  ${r.rest.length?`<div class="rest">😴 Au repos / arbitrage : ${r.rest.map(nm).join(", ")}</div>`:""}
+  ${fin?`<button class="big" onclick="tab('rank')">🏆 Voir le classement final</button>`:`<button class="big" onclick="nextR()">${last?"✅ Tour suivant":"Tour suivant ▶"}</button>`}`;
+}
+function sorted(){
+  const st=stats();
+  return S.players.map((p,i)=>({p,i,...st[i]})).sort((a,b)=>b.pts-a.pts||(b.pm-b.pe)-(a.pm-a.pe)||b.pm-a.pm||a.p.name.localeCompare(b.p.name));
+}
+function rank(){
+  const L=sorted(),med=["🥇","🥈","🥉"];
+  return `<h1>🏆 Classement</h1><p class="sub">Victoire 4 pts · Égalité 2 pts · Défaite 1 pt</p>
+  <div class="card"><table><tr><th></th><th style="text-align:left">Joueur</th><th>PTS</th><th>J</th><th>V</th><th>N</th><th>D</th><th>Pts marqués</th><th>Diff</th></tr>
+  ${L.map((x,r)=>`<tr class="${r==0?"p1":""}"><td>${med[r]||r+1}</td><td class="n">${esc(x.p.name)}</td><td class="p">${x.pts}</td><td>${x.j}</td><td>${x.v}</td><td>${x.n}</td><td>${x.d}</td><td>${x.pm}</td><td>${x.pm-x.pe>0?"+":""}${x.pm-x.pe}</td></tr>`).join("")}</table></div>
+  <p class="small" style="text-align:center">PTS = points du classement · J = matchs joués · Diff = marqués − encaissés</p>`;
+}
+function csv(){
+  const q=v=>`"${String(v).replace(/"/g,'""')}"`,L=[];
+  L.push("MixCup – Classement");
+  L.push(["Rang","Joueur","Points","Joués","Victoires","Nuls","Défaites","Points marqués","Points encaissés","Différence"].join(";"));
+  sorted().forEach((x,r)=>L.push([r+1,q(x.p.name),x.pts,x.j,x.v,x.n,x.d,x.pm,x.pe,x.pm-x.pe].join(";")));
+  L.push("","MixCup – Matchs",["Tour","Terrain","Équipe bleue","Score bleu","Score orange","Équipe orange"].join(";"));
+  S.R.forEach((r,ri)=>r.m.forEach((m,j)=>L.push([ri+1,j+1,q(m.a.map(i=>S.players[i].name).join(" + ")),m.sa??"",m.sb??"",q(m.b.map(i=>S.players[i].name).join(" + "))].join(";"))));
+  return "\ufeff"+L.join("\r\n");
+}
+async function getD(){
+  let D=null;
+  try{if(typeof claude!=="undefined"&&claude.use)D=await claude.use("downloads")}catch(e){}
+  return D||{save:async({filename,data})=>{
+    const b=data instanceof Blob?data:new Blob([data],{type:"text/csv;charset=utf-8"});
+    const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=filename;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  }};
+}
+async function dlPdf(){
+  const msg=document.getElementById("dlm"),d=new Date(),ds=d.toLocaleDateString("fr-FR");
+  try{
+    if(!window.jspdf){msg.textContent="Le module PDF n'a pas pu se charger (vérifie la connexion).";return}
+    const D=await getD();
+    if(!D){msg.textContent="Téléchargement indisponible ici : ouvre l'appli dans le navigateur.";return}
+    const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),W=210,nm=i=>S.players[i].name;
+    let y=34;
+    const chk=h=>{if(y+h>287){doc.addPage();y=16}};
+    doc.setFillColor(131,56,236);doc.rect(0,0,W,24,"F");
+    doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(22);doc.text("MixCup - Résultats du tournoi",10,15.5);
+    doc.setFontSize(10);doc.text(ds,W-10,15.5,{align:"right"});
+    doc.setTextColor(30,30,50);doc.setFontSize(14);doc.text("Classement",10,y);y+=4;doc.setFontSize(9);
+    const X=[14,22,104,116,128,140,152,170,190];
+    const row=(vals,fill,bold)=>{chk(7);if(fill){doc.setFillColor(fill[0],fill[1],fill[2]);doc.rect(10,y,W-20,6.4,"F")}doc.setFont("helvetica",bold?"bold":"normal");vals.forEach((v,c)=>doc.text(String(v),X[c],y+4.5,{align:c==1?"left":"center"}));y+=6.4};
+    row(["#","Joueur","Pts","J","V","N","D","Marqués","Diff"],[255,210,63],true);
+    sorted().forEach((x,r)=>row([r+1,x.p.name,x.pts,x.j,x.v,x.n,x.d,x.pm,(x.pm-x.pe>0?"+":"")+(x.pm-x.pe)],r%2?[241,243,255]:null,false));
+    y+=3;doc.setFontSize(8);doc.setFont("helvetica","normal");doc.text("Victoire 4 pts - Egalité 2 pts - Défaite 1 pt. Diff = points marqués - points encaissés.",10,y);y+=9;
+    chk(14);doc.setFontSize(14);doc.setFont("helvetica","bold");doc.text("Matchs",10,y);y+=7;
+    S.R.forEach((r,ri)=>{
+      chk(16);doc.setFontSize(11);doc.setFont("helvetica","bold");doc.setTextColor(131,56,236);doc.text("Tour "+(ri+1),10,y);doc.setTextColor(30,30,50);y+=5;doc.setFontSize(9);
+      r.m.forEach((m,j)=>{
+        const A=doc.splitTextToSize(m.a.map(nm).join(", "),78),B=doc.splitTextToSize(m.b.map(nm).join(", "),78),h=Math.max(A.length,B.length)*4.2+2;
+        chk(h);doc.setFont("helvetica","bold");doc.text("T"+(j+1),10,y+3.5);
+        doc.setFont("helvetica","normal");doc.setTextColor(58,134,255);doc.text(A,22,y+3.5);
+        doc.setTextColor(30,30,50);doc.setFont("helvetica","bold");doc.text((m.sa==null||m.sb==null)?"- : -":m.sa+" - "+m.sb,105,y+3.5,{align:"center"});
+        doc.setTextColor(255,107,53);doc.setFont("helvetica","normal");doc.text(B,122,y+3.5);
+        doc.setTextColor(30,30,50);y+=h;
+      });
+      if(r.rest.length){const R=doc.splitTextToSize("Repos / arbitrage : "+r.rest.map(nm).join(", "),178);chk(R.length*4+2);doc.setFont("helvetica","italic");doc.text(R,12,y+3);y+=R.length*4+2}
+      y+=3;
+    });
+    await D.save({filename:`mixcup-resultats-${d.toISOString().slice(0,10)}.pdf`,data:doc.output("blob")});
+    msg.textContent="✅ PDF prêt !";
+  }catch(e){msg.textContent="Téléchargement annulé ou impossible."}
+}
+async function dlCsv(){
+  const d=new Date().toISOString().slice(0,10),msg=document.getElementById("dlm");
+  try{
+    const D=await getD();
+    if(!D){msg.textContent="Le téléchargement n’est pas disponible ici : ouvre l’appli dans le navigateur.";return}
+    await D.save({filename:`mixcup-resultats-${d}.csv`,data:csv()});
+    msg.textContent="✅ Fichier prêt ! Il s’ouvre avec Excel, LibreOffice ou Google Sheets.";
+  }catch(e){msg.textContent="Téléchargement annulé."}
+}
+function exp(){
+  const done=S.R.reduce((a,r)=>a+r.m.filter(m=>m.sa!=null).length,0);
+  return `<h1>📥 Résultats</h1><div class="card"><h2>Télécharger</h2>
+  <p>${S.R.length} tour(s) · ${done} match(s) avec score. Le fichier contient le classement complet et tous les matchs.</p>
+  <button class="big go" onclick="dlPdf()">📄 Télécharger en PDF</button>
+  <p style="margin:10px 0 0"><button onclick="dlCsv()">📊 Version tableur (CSV)</button></p><div class="msg" id="dlm" style="margin-top:10px">Le PDF est prêt à imprimer ou à envoyer.</div></div>
+  <div class="card"><h2>Nouveau tournoi</h2><button onclick="reset()" style="background:#ffb4a2">🗑 Tout effacer et recommencer</button></div>`;
+}
+function render(){
+  const act=document.activeElement;
+  let h=S.tab=="setup"||!S.R.length?setup():S.tab=="games"?games():S.tab=="rank"?rank():exp();
+  if(S.R.length&&S.tab!="setup")h+=`<div class="tabs"><button onclick="tab('setup')">🏠 Accueil</button><button class="${S.tab=="games"?"on":""}" onclick="tab('games')">⚽ Matchs</button><button class="${S.tab=="rank"?"on":""}" onclick="tab('rank')">🏆 Classement</button><button class="${S.tab=="exp"?"on":""}" onclick="tab('exp')">📥 Résultats</button></div>`;
+  else if(S.R.length)h+=`<div class="tabs"><button class="on" onclick="tab('games')">⬅ Retour au tournoi</button></div>`;
+  document.getElementById("app").innerHTML=h;
+  if(S.tab=="games"){if(!T.rem&&!T.end)T.rem=S.minutes*60;tDraw()}
+}
+if(S.R.length&&S.tab=="setup")S.tab="games";
+tReset();render();
+(function(){try{const c=document.createElement("canvas");c.width=c.height=192;const x=c.getContext("2d");x.fillStyle="#8338ec";x.fillRect(0,0,192,192);x.fillStyle="#ffd23f";x.beginPath();x.arc(96,96,78,0,7);x.fill();x.font="96px serif";x.textAlign="center";x.textBaseline="middle";x.fillText("🏆",96,104);document.getElementById("ic").href=c.toDataURL("image/png")}catch(e){}})();
+</script></body></html>
