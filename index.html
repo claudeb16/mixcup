@@ -8,6 +8,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="MixMatch">
   <meta name="theme-color" content="#7209b7">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root {
       --bg1: #ffbe0b;
@@ -75,16 +77,24 @@
       text-shadow: 0 2px 0 rgba(255, 255, 255, 0.35);
     }
 
-    .hero .badge {
+    .hero-actions {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 5px;
+    }
+
+    .badge {
       display: inline-block;
       background: var(--pur);
       color: #fff;
-      padding: 2px 10px;
+      padding: 4px 11px;
       border-radius: 999px;
       font-size: 13px;
       font-weight: 800;
       border: 2px solid var(--line);
-      margin-top: 3px;
     }
 
     .card {
@@ -129,25 +139,10 @@
       cursor: not-allowed;
     }
 
-    .btn-go {
-      background: var(--ok);
-      color: #072b22;
-    }
-
-    .btn-pink {
-      background: var(--pink);
-      color: #fff;
-    }
-
-    .btn-pur {
-      background: var(--pur);
-      color: #fff;
-    }
-
-    .btn-warn {
-      background: var(--warn);
-      color: #1d2038;
-    }
+    .btn-go { background: var(--ok); color: #072b22; }
+    .btn-pink { background: var(--pink); color: #fff; }
+    .btn-pur { background: var(--pur); color: #fff; }
+    .btn-warn { background: var(--warn); color: #1d2038; }
 
     .btn-big {
       width: 100%;
@@ -273,13 +268,14 @@
     }
 
     .chip .lv-btn {
-      padding: 1px 6px;
+      padding: 2px 7px;
       font-size: 11px;
       border-width: 2px;
       box-shadow: none;
       background: var(--warn);
       color: #1d2038;
       border-radius: 999px;
+      letter-spacing: -1px;
     }
 
     .chip .del-btn {
@@ -288,6 +284,13 @@
       border-width: 2px;
       box-shadow: none;
       border-radius: 999px;
+    }
+
+    .stars-inline {
+      font-size: 11px;
+      letter-spacing: -1px;
+      margin-left: 4px;
+      vertical-align: middle;
     }
 
     .info-box {
@@ -410,7 +413,15 @@
       text-transform: uppercase;
       letter-spacing: 0.4px;
       opacity: 0.78;
-      margin-bottom: 2px;
+      margin-bottom: 3px;
+    }
+
+    .player-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 1px 0;
     }
 
     .score-box {
@@ -453,7 +464,7 @@
       border-collapse: separate;
       border-spacing: 0 5px;
       font-size: 14px;
-      min-width: 440px;
+      min-width: 470px;
     }
 
     th {
@@ -486,6 +497,7 @@
       text-align: left;
       padding-left: 8px;
       font-size: 15px;
+      white-space: nowrap;
     }
 
     td.pts-col {
@@ -538,7 +550,7 @@
     .overlay {
       position: fixed;
       inset: 0;
-      background: rgba(15, 16, 38, 0.7);
+      background: rgba(15, 16, 38, 0.72);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -563,6 +575,19 @@
       margin-top: 12px;
     }
 
+    #qrContainer {
+      background: #ffffff;
+      padding: 12px;
+      border-radius: 14px;
+      border: 3px solid var(--line);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 226px;
+      min-height: 226px;
+      margin: 6px 0;
+    }
+
     @media (max-width: 480px) {
       h1 { font-size: 24px; }
       .timer-digits { font-size: 32px; }
@@ -580,7 +605,7 @@
   <script>
     const COURT_COLORS = ["#3a86ff", "#ff006e", "#06d6a0", "#7209b7", "#fb5607", "#118ab2", "#8338ec", "#ef476f"];
     const STARS = ["", "⭐", "⭐⭐", "⭐⭐⭐", "⭐⭐⭐⭐", "⭐⭐⭐⭐⭐"];
-    const STORAGE_KEY = "mixmatch_eps_v1";
+    const STORAGE_KEY = "mixmatch_eps_v2";
 
     const DEFAULT_STATE = {
       players: [],      // { name: string, lv: 1..5 }
@@ -649,7 +674,7 @@
       return res;
     }
 
-    /* ---------- Statistiques & classement (4 / 2 / 1 + points marqués) ---------- */
+    /* ---------- Statistiques & niveau évolutif (1 à 5 étoiles) ---------- */
     function computeStats() {
       const st = S.players.map(() => ({
         pts: 0, pm: 0, pe: 0, j: 0, v: 0, n: 0, d: 0
@@ -689,9 +714,38 @@
       return st;
     }
 
+    // Note continue entre 1.0 et 5.0 qui évolue avec les résultats en match
+    function playerLevelScore(idx, st) {
+      const p = S.players[idx] || { lv: 3 };
+      const s = st[idx] || { pts: 0, pm: 0, pe: 0, j: 0 };
+      const baseLv = Math.max(1, Math.min(5, p.lv || 3));
+      if (s.j === 0) return baseLv;
+
+      // Performance par match : victoire=4 -> ~4.4★, nul=2 -> ~3.0★, défaite=1 -> ~1.6★ + bonus écart
+      const avgPts = s.pts / s.j; // entre 1 et 4
+      const avgDiff = (s.pm - s.pe) / s.j;
+      const diffBonus = Math.max(-0.6, Math.min(0.6, avgDiff * 0.12));
+      const perfLevel = 1 + ((avgPts - 1) / 3) * 3.6 + diffBonus;
+
+      // Lissage progressif : le niveau initial pèse au début puis laisse place aux performances réelles
+      const weightBase = 2;
+      const blended = (baseLv * weightBase + perfLevel * s.j) / (weightBase + s.j);
+      return Math.max(1, Math.min(5, blended));
+    }
+
+    function effectiveStars(idx, st) {
+      return Math.max(1, Math.min(5, Math.round(playerLevelScore(idx, st))));
+    }
+
     function getSortedStandings(st = computeStats()) {
       return S.players
-        .map((p, i) => ({ p, i, ...st[i], diff: st[i].pm - st[i].pe }))
+        .map((p, i) => ({
+          p,
+          i,
+          ...st[i],
+          diff: st[i].pm - st[i].pe,
+          stars: effectiveStars(i, st)
+        }))
         .sort((a, b) =>
           b.pts - a.pts ||
           b.pm - a.pm ||
@@ -699,20 +753,6 @@
           b.v - a.v ||
           a.p.name.localeCompare(b.p.name, "fr")
         );
-    }
-
-    // Force combinée : niveau initial + points du tournoi + points marqués
-    function playerRating(idx, st) {
-      const p = S.players[idx] || { lv: 3 };
-      const s = st[idx] || { pts: 0, pm: 0, j: 0 };
-      const base = (p.lv || 3) * 1.2;
-      const tourney = (s.pts * 0.45) + (s.pm * 0.08);
-      return (base * 2 + tourney) / (2 + s.j * 0.5);
-    }
-
-    function effectiveStars(idx, st) {
-      const val = Math.round(playerRating(idx, st) / 1.2);
-      return Math.max(1, Math.min(5, val));
     }
 
     function buildHistory() {
@@ -768,23 +808,21 @@
 
       const rest = allIdx.filter((i) => !activeIds.includes(i));
       const ratings = {};
-      activeIds.forEach((i) => { ratings[i] = playerRating(i, st); });
+      activeIds.forEach((i) => { ratings[i] = playerLevelScore(i, st); });
 
       let bestTeams = null;
       let bestCost = Infinity;
 
-      const trials = S.mode === "rand" ? 500 : 450;
-
-      for (let t = 0; t < trials; t++) {
+      for (let t = 0; t < 500; t++) {
         let teams;
 
         if (S.mode === "rand") {
           teams = chunk(shuffle(activeIds.slice()), k);
         } else if (S.mode === "eq") {
-          // Équilibrées entre elles : tri par force + serpentin pour répartir forts et faibles
+          // Équilibrées entre elles : serpentin selon les étoiles évolutives
           const ordered = activeIds
             .slice()
-            .sort((a, b) => (ratings[b] + (Math.random() - 0.5) * 0.8) - (ratings[a] + (Math.random() - 0.5) * 0.8));
+            .sort((a, b) => (ratings[b] + (Math.random() - 0.5) * 0.45) - (ratings[a] + (Math.random() - 0.5) * 0.45));
           teams = Array.from({ length: teamCount }, () => []);
           ordered.forEach((pIdx, pos) => {
             const row = Math.floor(pos / teamCount);
@@ -794,16 +832,16 @@
           });
           shuffle(teams);
         } else {
-          // "in" : Équilibrées en leur sein : joueurs de niveau proche réunis dans chaque équipe
+          // "in" : Équilibrées en leur sein : regroupement de joueurs de niveau proche
           const ordered = activeIds
             .slice()
-            .sort((a, b) => (ratings[b] + (Math.random() - 0.5) * 0.5) - (ratings[a] + (Math.random() - 0.5) * 0.5));
+            .sort((a, b) => (ratings[b] + (Math.random() - 0.5) * 0.35) - (ratings[a] + (Math.random() - 0.5) * 0.35));
           teams = shuffle(chunk(ordered, k));
         }
 
         let cost = 0;
 
-        // Forte pénalité si deux joueurs ont déjà été coéquipiers
+        // Éviter de remettre les mêmes coéquipiers ensemble
         teams.forEach((tm) => {
           for (let a = 0; a < tm.length; a++) {
             for (let b = a + 1; b < tm.length; b++) {
@@ -814,7 +852,7 @@
           }
         });
 
-        // Pénalité si deux joueurs se sont déjà affrontés
+        // Éviter de rejouer contre les mêmes adversaires + respect du mode d'équilibrage
         for (let m = 0; m < courtsCount; m++) {
           const A = teams[2 * m];
           const B = teams[2 * m + 1];
@@ -828,11 +866,11 @@
           if (S.mode === "eq") {
             const sumA = A.reduce((acc, idx) => acc + ratings[idx], 0);
             const sumB = B.reduce((acc, idx) => acc + ratings[idx], 0);
-            cost += Math.abs(sumA - sumB) * 6;
+            cost += Math.abs(sumA - sumB) * 8;
           } else if (S.mode === "in") {
             const spreadA = Math.max(...A.map((i) => ratings[i])) - Math.min(...A.map((i) => ratings[i]));
             const spreadB = Math.max(...B.map((i) => ratings[i])) - Math.min(...B.map((i) => ratings[i]));
-            cost += (spreadA + spreadB) * 4;
+            cost += (spreadA + spreadB) * 6;
           }
         }
 
@@ -948,6 +986,52 @@
       if (timer.running) btn.textContent = "⏸ Pause";
       else if (timer.rem > 0 && timer.rem < S.minutes * 60) btn.textContent = "▶ Reprendre";
       else btn.textContent = "▶ Départ";
+    }
+
+    /* ---------- QR Code de partage ---------- */
+    function getShareUrl() {
+      if (/^https?:/.test(window.location.protocol)) {
+        return window.location.href.split("#")[0];
+      }
+      return "https://";
+    }
+
+    function renderQrCode(text) {
+      const container = document.getElementById("qrContainer");
+      if (!container) return;
+      container.innerHTML = "";
+      if (typeof QRCode === "undefined") {
+        container.innerHTML = `<span class="muted" style="padding:12px">QR code indisponible hors connexion.</span>`;
+        return;
+      }
+      try {
+        new QRCode(container, {
+          text: text || " ",
+          width: 200,
+          height: 200,
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      } catch (e) {
+        container.innerHTML = `<span class="muted" style="padding:12px">Lien invalide pour le QR code.</span>`;
+      }
+    }
+
+    function openQrModal() {
+      const url = getShareUrl();
+      document.getElementById("modal").innerHTML = `
+        <div class="overlay">
+          <div class="dialog">
+            <h2 style="margin:0 0 6px;justify-content:center">📱 Partager MixMatch</h2>
+            <div id="qrContainer"></div>
+            <p class="muted" style="margin:6px 0">Scanne ce QR code avec l'appareil photo d'une autre tablette pour ouvrir l'application.</p>
+            <input type="text" id="qrUrlInput" value="${esc(url)}" oninput="renderQrCode(this.value)" style="width:100%;font-size:13px;margin-top:4px" placeholder="Adresse web de l'application">
+            <div class="row">
+              <button class="btn-pink" onclick="closeModal(false)">Fermer</button>
+            </div>
+          </div>
+        </div>
+      `;
+      renderQrCode(url);
     }
 
     /* ---------- Actions ---------- */
@@ -1127,142 +1211,150 @@
       render();
     }
 
-    /* ---------- Export CSV & Rapport HTML ---------- */
-    function buildCsvContent() {
-      const q = (val) => `"${String(val).replace(/"/g, '""')}"`;
-      const lines = [];
-
-      lines.push("MixMatch EPS – Classement");
-      lines.push(["Rang", "Joueur", "Points", "Joues", "Victoires", "Nuls", "Defaites", "Points marques", "Points encaisses", "Difference"].join(";"));
-
-      getSortedStandings().forEach((row, idx) => {
-        lines.push([
-          idx + 1,
-          q(row.p.name),
-          row.pts,
-          row.j,
-          row.v,
-          row.n,
-          row.d,
-          row.pm,
-          row.pe,
-          row.diff
-        ].join(";"));
-      });
-
-      lines.push("");
-      lines.push("MixMatch EPS – Detail des matchs");
-      lines.push(["Tour", "Terrain", "Equipe bleue", "Score bleu", "Score orange", "Equipe orange"].join(";"));
-
-      S.R.forEach((r, rIdx) => {
-        r.m.forEach((m, mIdx) => {
-          const teamA = m.a.map((i) => S.players[i]?.name || "").join(" / ");
-          const teamB = m.b.map((i) => S.players[i]?.name || "").join(" / ");
-          lines.push([
-            rIdx + 1,
-            mIdx + 1,
-            q(teamA),
-            m.sa ?? "",
-            m.sb ?? "",
-            q(teamB)
-          ].join(";"));
-        });
-      });
-
-      return "\ufeff" + lines.join("\r\n");
-    }
-
-    function buildHtmlReport() {
-      const dateStr = new Date().toLocaleDateString("fr-FR");
-      const standings = getSortedStandings();
-
-      const rankRows = standings.map((row, idx) => `
-        <tr>
-          <td>${idx + 1}</td>
-          <td><strong>${esc(row.p.name)}</strong></td>
-          <td><strong>${row.pts}</strong></td>
-          <td>${row.j}</td>
-          <td>${row.v}</td>
-          <td>${row.n}</td>
-          <td>${row.d}</td>
-          <td><strong>${row.pm}</strong></td>
-          <td>${row.diff > 0 ? "+" + row.diff : row.diff}</td>
-        </tr>
-      `).join("");
-
-      const roundsHtml = S.R.map((r, rIdx) => {
-        const matchesHtml = r.m.map((m, mIdx) => {
-          const aNames = m.a.map((i) => esc(S.players[i]?.name || "")).join(", ");
-          const bNames = m.b.map((i) => esc(S.players[i]?.name || "")).join(", ");
-          const scoreTxt = (m.sa == null || m.sb == null) ? "– : –" : `${m.sa} – ${m.sb}`;
-          return `<li><strong>Terrain ${mIdx + 1} :</strong> [Bleus] ${aNames} <strong>(${scoreTxt})</strong> [Oranges] ${bNames}</li>`;
-        }).join("");
-
-        const restHtml = r.rest.length
-          ? `<p><em>Repos / arbitrage : ${r.rest.map((i) => esc(S.players[i]?.name || "")).join(", ")}</em></p>`
-          : "";
-
-        return `<h3>Tour ${rIdx + 1}</h3><ul>${matchesHtml}</ul>${restHtml}`;
-      }).join("");
-
-      return `<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <title>MixMatch – Résultats (${dateStr})</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 24px; color: #1d2038; }
-    h1 { margin-bottom: 4px; color: #7209b7; }
-    table { width: 100%; border-collapse: collapse; margin: 12px 0 24px; }
-    th, td { border: 1px solid #cbd2e1; padding: 7px 8px; text-align: center; }
-    th { background: #f1f3ff; }
-    td:nth-child(2) { text-align: left; }
-    @media print { .no-print { display: none; } }
-  </style>
-</head>
-<body>
-  <button class="no-print" onclick="window.print()" style="padding:8px 14px;font-weight:bold;margin-bottom:12px;">🖨 Imprimer / Enregistrer en PDF</button>
-  <h1>MixMatch – Résultats du tournoi</h1>
-  <p>Date : ${esc(dateStr)} · Barème : Victoire = 4 pts, Nul = 2 pts, Défaite = 1 pt</p>
-  <h2>Classement</h2>
-  <table>
-    <thead>
-      <tr><th>#</th><th>Joueur</th><th>PTS</th><th>J</th><th>V</th><th>N</th><th>D</th><th>Pts marqués</th><th>Diff</th></tr>
-    </thead>
-    <tbody>${rankRows}</tbody>
-  </table>
-  <h2>Matchs</h2>
-  ${roundsHtml}
-</body>
-</html>`;
-    }
-
-    function triggerDownload(filename, content, mimeType) {
+    /* ---------- Export uniquement en PDF ---------- */
+    function downloadPdf() {
       const msg = document.getElementById("exportMsg");
-      try {
-        const blob = new Blob([content], { type: mimeType });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 4000);
-        if (msg) msg.textContent = `✅ Fichier « ${filename} » généré !`;
-      } catch (e) {
-        if (msg) msg.textContent = "Téléchargement impossible sur cet appareil.";
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        if (msg) msg.textContent = "Le module PDF n'a pas pu se charger (vérifie la connexion internet).";
+        return;
       }
-    }
 
-    function downloadCsv() {
-      const stamp = new Date().toISOString().slice(0, 10);
-      triggerDownload(`mixmatch-resultats-${stamp}.csv`, buildCsvContent(), "text/csv;charset=utf-8");
-    }
+      try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ unit: "mm", format: "a4" });
+        const pageW = 210;
+        const now = new Date();
+        const dateFr = now.toLocaleDateString("fr-FR");
+        const stamp = now.toISOString().slice(0, 10);
+        const st = computeStats();
+        const standings = getSortedStandings(st);
 
-    function downloadHtmlReport() {
-      const stamp = new Date().toISOString().slice(0, 10);
-      triggerDownload(`mixmatch-rapport-${stamp}.html`, buildHtmlReport(), "text/html;charset=utf-8");
+        let y = 32;
+        const ensureSpace = (neededHeight) => {
+          if (y + neededHeight > 285) {
+            doc.addPage();
+            y = 16;
+          }
+        };
+
+        // En-tête
+        doc.setFillColor(114, 9, 183);
+        doc.rect(0, 0, pageW, 22, "F");
+        doc.setTextColor(255, 255, 255);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(19);
+        doc.text("MixMatch EPS - Resultats du tournoi", 10, 14.5);
+        doc.setFontSize(10);
+        doc.text(dateFr, pageW - 10, 14.5, { align: "right" });
+
+        // Tableau de classement
+        doc.setTextColor(29, 32, 56);
+        doc.setFontSize(13);
+        doc.setFont("helvetica", "bold");
+        doc.text("Classement general", 10, y);
+        y += 4;
+
+        const colsX = [14, 22, 82, 102, 114, 126, 138, 150, 168, 188];
+        const drawRow = (values, fillRgb, isBold) => {
+          ensureSpace(7);
+          if (fillRgb) {
+            doc.setFillColor(fillRgb[0], fillRgb[1], fillRgb[2]);
+            doc.rect(10, y, pageW - 20, 6.5, "F");
+          }
+          doc.setFont("helvetica", isBold ? "bold" : "normal");
+          doc.setFontSize(9);
+          values.forEach((val, colIdx) => {
+            doc.text(String(val), colsX[colIdx], y + 4.5, {
+              align: colIdx === 1 ? "left" : "center"
+            });
+          });
+          y += 6.5;
+        };
+
+        drawRow(["#", "Joueur", "Niv.", "PTS", "J", "V", "N", "D", "Marques", "Diff"], [255, 209, 102], true);
+
+        standings.forEach((row, idx) => {
+          const diffStr = row.diff > 0 ? `+${row.diff}` : String(row.diff);
+          drawRow(
+            [idx + 1, row.p.name, `${row.stars}/5`, row.pts, row.j, row.v, row.n, row.d, row.pm, diffStr],
+            idx % 2 === 1 ? [243, 244, 255] : null,
+            false
+          );
+        });
+
+        y += 3;
+        doc.setFontSize(8);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(92, 98, 133);
+        doc.text("Bareme : Victoire = 4 pts | Egalite = 2 pts | Defaite = 1 pt. Niv. = niveau evolutif (1 a 5).", 10, y);
+        y += 9;
+
+        // Détail des matchs par tour
+        ensureSpace(14);
+        doc.setTextColor(29, 32, 56);
+        doc.setFontSize(13);
+        doc.setFont("helvetica", "bold");
+        doc.text("Detail des matchs", 10, y);
+        y += 6;
+
+        S.R.forEach((round, rIdx) => {
+          ensureSpace(15);
+          doc.setFontSize(11);
+          doc.setFont("helvetica", "bold");
+          doc.setTextColor(114, 9, 183);
+          doc.text(`Tour ${rIdx + 1}`, 10, y);
+          doc.setTextColor(29, 32, 56);
+          y += 5;
+
+          round.m.forEach((m, mIdx) => {
+            const teamAStr = m.a.map((i) => `${S.players[i]?.name || ""} (${effectiveStars(i, st)}*)`).join(", ");
+            const teamBStr = m.b.map((i) => `${S.players[i]?.name || ""} (${effectiveStars(i, st)}*)`).join(", ");
+            const linesA = doc.splitTextToSize(teamAStr, 76);
+            const linesB = doc.splitTextToSize(teamBStr, 76);
+            const rowH = Math.max(linesA.length, linesB.length) * 4.2 + 2.5;
+
+            ensureSpace(rowH);
+            doc.setFontSize(9);
+            doc.setFont("helvetica", "bold");
+            doc.text(`T${mIdx + 1}`, 10, y + 3.5);
+
+            doc.setFont("helvetica", "normal");
+            doc.setTextColor(58, 134, 255);
+            doc.text(linesA, 20, y + 3.5);
+
+            doc.setTextColor(29, 32, 56);
+            doc.setFont("helvetica", "bold");
+            const scoreStr = (m.sa == null || m.sb == null) ? "- : -" : `${m.sa} - ${m.sb}`;
+            doc.text(scoreStr, 105, y + 3.5, { align: "center" });
+
+            doc.setFont("helvetica", "normal");
+            doc.setTextColor(255, 107, 53);
+            doc.text(linesB, 118, y + 3.5);
+
+            doc.setTextColor(29, 32, 56);
+            y += rowH;
+          });
+
+          if (round.rest.length) {
+            const restStr = "Repos / arbitrage : " + round.rest.map((i) => S.players[i]?.name || "").join(", ");
+            const restLines = doc.splitTextToSize(restStr, 180);
+            ensureSpace(restLines.length * 4 + 2);
+            doc.setFontSize(8.5);
+            doc.setFont("helvetica", "italic");
+            doc.setTextColor(92, 98, 133);
+            doc.text(restLines, 12, y + 3);
+            doc.setTextColor(29, 32, 56);
+            y += restLines.length * 4 + 2;
+          }
+
+          y += 3;
+        });
+
+        doc.save(`mixmatch-resultats-${stamp}.pdf`);
+        if (msg) msg.textContent = "✅ Le fichier PDF a bien été téléchargé !";
+      } catch (e) {
+        if (msg) msg.textContent = "Erreur lors de la création du PDF.";
+      }
     }
 
     /* ---------- Vues ---------- */
@@ -1284,7 +1376,6 @@
       const n = playerCount();
       const k = S.k;
       const courts = activeCourts();
-      const balancedMode = S.mode !== "rand";
       const st = computeStats();
 
       let summary = "";
@@ -1302,7 +1393,10 @@
       return `
         <div class="hero">
           <h1>🔀 Mix<span style="color:var(--pink)">Match</span> 🏆</h1>
-          <div class="badge">Tournoi EPS • On change d'équipe à chaque match</div>
+          <div class="hero-actions">
+            <span class="badge">Tournoi EPS • On change d'équipe à chaque match</span>
+            <button class="btn-warn" style="padding:4px 10px;font-size:13px" onclick="openQrModal()">📱 QR Code</button>
+          </div>
         </div>
 
         <div class="card">
@@ -1315,12 +1409,12 @@
             ${S.players.map((p, i) => `
               <div class="chip">
                 <span>${esc(p.name)}</span>
-                ${balancedMode ? `<button class="lv-btn" onclick="cyclePlayerLevel(${i})" title="Niveau de départ">${STARS[effectiveStars(i, st)]}</button>` : ""}
+                <button class="lv-btn" onclick="cyclePlayerLevel(${i})" title="Toucher pour changer le niveau de départ">${STARS[effectiveStars(i, st)]}</button>
                 <button class="del-btn" onclick="removePlayer(${i})" title="Retirer">✕</button>
               </div>
             `).join("")}
           </div>
-          ${balancedMode ? `<p class="muted" style="margin:7px 0 0">Les ⭐ s'ajustent selon les résultats. Touche les ⭐ pour modifier le niveau de départ.</p>` : ""}
+          <p class="muted" style="margin:7px 0 0">Chaque élève a un niveau de <b>1 à 5 ⭐ évolutives</b> au fil des matchs (touche les ⭐ pour régler le niveau de départ).</p>
         </div>
 
         <div class="card">
@@ -1374,7 +1468,13 @@
     function renderGames() {
       const round = S.R[S.cur];
       if (!round) return "";
-      const nameOf = (idx) => esc(S.players[idx]?.name || "");
+      const st = computeStats();
+      const playerBadge = (idx) => `
+        <div class="player-line">
+          <span>${esc(S.players[idx]?.name || "")}</span>
+          <span class="stars-inline">${STARS[effectiveStars(idx, st)]}</span>
+        </div>
+      `;
       const isLast = S.cur === S.R.length - 1;
       const isFinished = S.R.length >= S.rounds && isLast;
 
@@ -1406,7 +1506,7 @@
               <div class="match-body">
                 <div class="team blue">
                   <span class="tag">Équipe Bleue</span>
-                  ${m.a.map(nameOf).join("<br>")}
+                  ${m.a.map(playerBadge).join("")}
                 </div>
                 <div class="score-box">
                   <input type="number" inputmode="numeric" min="0" value="${m.sa ?? ""}" oninput="updateScore(${S.cur},${j},'sa',this.value)" aria-label="Score bleus terrain ${j + 1}">
@@ -1415,7 +1515,7 @@
                 </div>
                 <div class="team orange">
                   <span class="tag">Équipe Orange</span>
-                  ${m.b.map(nameOf).join("<br>")}
+                  ${m.b.map(playerBadge).join("")}
                 </div>
               </div>
             </div>
@@ -1424,7 +1524,7 @@
 
         ${round.rest.length ? `
           <div class="rest-box">
-            🔄 Repos / arbitrage : ${round.rest.map(nameOf).join(", ")}
+            🔄 Repos / arbitrage : ${round.rest.map((idx) => `${esc(S.players[idx]?.name || "")} (${STARS[effectiveStars(idx, st)]})`).join(", ")}
           </div>
         ` : ""}
 
@@ -1447,7 +1547,7 @@
               <thead>
                 <tr>
                   <th></th>
-                  <th style="text-align:left">Joueur</th>
+                  <th style="text-align:left">Joueur & Niveau</th>
                   <th>PTS</th>
                   <th>J</th>
                   <th>V</th>
@@ -1461,7 +1561,7 @@
                 ${list.map((row, idx) => `
                   <tr class="${idx === 0 ? "top1" : ""}">
                     <td>${medals[idx] || (idx + 1)}</td>
-                    <td class="name-col">${esc(row.p.name)}</td>
+                    <td class="name-col">${esc(row.p.name)} <span class="stars-inline">${STARS[row.stars]}</span></td>
                     <td class="pts-col">${row.pts}</td>
                     <td>${row.j}</td>
                     <td>${row.v}</td>
@@ -1474,7 +1574,7 @@
               </tbody>
             </table>
           </div>
-          <p class="muted" style="margin:8px 0 0">PTS = points du classement (4/2/1) · Pts marqués = total des points inscrits en match.</p>
+          <p class="muted" style="margin:8px 0 0">PTS = points du classement (4/2/1) · Les ⭐ évoluent selon les résultats de chacun.</p>
         </div>
       `;
     }
@@ -1485,14 +1585,11 @@
 
       return `
         <div class="card">
-          <h2>📥 Télécharger les résultats</h2>
-          <p class="muted" style="margin:0 0 10px">${S.R.length} tour(s) joué(s) · ${scoredCount}/${totalMatches} match(s) avec score complet.</p>
-          <div class="row">
-            <button class="btn-go" style="flex:1" onclick="downloadCsv()">📊 Tableur (.CSV)</button>
-            <button class="btn-pur" style="flex:1" onclick="downloadHtmlReport()">📄 Fiche résultats (.HTML)</button>
-          </div>
+          <h2>📥 Télécharger les résultats (PDF)</h2>
+          <p class="muted" style="margin:0 0 10px">${S.R.length} tour(s) joué(s) · ${scoredCount}/${totalMatches} match(s) avec score saisi.</p>
+          <button class="btn-big btn-go" onclick="downloadPdf()">📄 Télécharger le PDF des résultats</button>
           <div class="info-box" id="exportMsg" style="margin:10px 0 0">
-            Le fichier .CSV s'ouvre dans un tableur ; la fiche .HTML s'ouvre dans le navigateur et permet d'imprimer ou d'enregistrer en PDF.
+            Le fichier PDF contient le classement complet (avec les niveaux en étoiles) et le détail de tous les matchs.
           </div>
         </div>
 
@@ -1520,7 +1617,7 @@
           <button class="${S.tab === "setup" ? "active" : ""}" onclick="switchTab('setup')">⚙ Réglages</button>
           <button class="${S.tab === "games" ? "active" : ""}" onclick="switchTab('games')">⚽ Matchs</button>
           <button class="${S.tab === "rank" ? "active" : ""}" onclick="switchTab('rank')">🏆 Classement</button>
-          <button class="${S.tab === "exp" ? "active" : ""}" onclick="switchTab('exp')">📥 Export</button>
+          <button class="${S.tab === "exp" ? "active" : ""}" onclick="switchTab('exp')">📄 PDF</button>
         </div>
       ` : "";
 
