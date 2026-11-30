@@ -3,11 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>MixMatch – Tournoi EPS qui brasse</title>
+  <title>MixCup – Tournoi EPS qui brasse</title>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="MixMatch">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MixCup">
+  <meta name="application-name" content="MixCup">
   <meta name="theme-color" content="#7209b7">
+  <link rel="icon" id="appFavicon" type="image/png">
+  <link rel="apple-touch-icon" id="appTouchIcon">
+  <link rel="manifest" id="appManifest">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
@@ -69,9 +74,25 @@
       margin-bottom: 10px;
     }
 
+    .hero-top {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .hero-logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      border: 2.5px solid var(--line);
+      box-shadow: 0 3px 0 var(--line);
+      background: #7209b7;
+    }
+
     h1 {
       margin: 0;
-      font-size: 28px;
+      font-size: 30px;
       font-weight: 900;
       letter-spacing: 0.5px;
       text-shadow: 0 2px 0 rgba(255, 255, 255, 0.35);
@@ -81,9 +102,9 @@
       display: flex;
       justify-content: center;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       flex-wrap: wrap;
-      margin-top: 5px;
+      margin-top: 6px;
     }
 
     .badge {
@@ -563,7 +584,7 @@
       border: 3px solid var(--line);
       border-radius: 20px;
       padding: 16px;
-      max-width: 380px;
+      max-width: 400px;
       width: 100%;
       box-shadow: 0 6px 0 var(--line);
       text-align: center;
@@ -573,6 +594,20 @@
     .dialog .row {
       justify-content: center;
       margin-top: 12px;
+    }
+
+    .install-steps {
+      text-align: left;
+      background: var(--soft);
+      border: 2px solid var(--line);
+      border-radius: 14px;
+      padding: 10px 12px;
+      margin: 10px 0;
+      font-size: 14px;
+    }
+
+    .install-steps p {
+      margin: 6px 0;
     }
 
     #qrContainer {
@@ -589,7 +624,7 @@
     }
 
     @media (max-width: 480px) {
-      h1 { font-size: 24px; }
+      h1 { font-size: 25px; }
       .timer-digits { font-size: 32px; }
       .score-box input { width: 42px; height: 42px; font-size: 19px; }
       .team { font-size: 13px; padding: 6px; }
@@ -603,9 +638,135 @@
   <div id="modal"></div>
 
   <script>
+    /* ---------- Génération du Logo MixCup (Favicon + Icône écran d'accueil + Manifeste) ---------- */
+    let LOGO_DATA_URL = "";
+
+    function generateMixCupLogo(size = 512) {
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      const r = size * 0.22;
+
+      // Fond arrondi dégradé violet -> rose vif
+      ctx.beginPath();
+      ctx.moveTo(r, 0);
+      ctx.arcTo(size, 0, size, size, r);
+      ctx.arcTo(size, size, 0, size, r);
+      ctx.arcTo(0, size, 0, 0, r);
+      ctx.arcTo(0, 0, size, 0, r);
+      ctx.closePath();
+
+      const grad = ctx.createLinearGradient(0, 0, size, size);
+      grad.addColorStop(0, "#7209b7");
+      grad.addColorStop(0.55, "#b5179e");
+      grad.addColorStop(1, "#ff006e");
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Bordure intérieure lumineuse
+      ctx.lineWidth = size * 0.03;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+      ctx.stroke();
+
+      // Médaillon central doré
+      const cx = size * 0.5;
+      const cy = size * 0.44;
+      const medR = size * 0.27;
+      ctx.beginPath();
+      ctx.arc(cx, cy, medR, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffd166";
+      ctx.fill();
+      ctx.lineWidth = size * 0.025;
+      ctx.strokeStyle = "#1d2038";
+      ctx.stroke();
+
+      // Coupe / Trophée dessiné en vectoriel sur le canvas
+      ctx.fillStyle = "#ff6b35";
+      ctx.strokeStyle = "#1d2038";
+      ctx.lineWidth = size * 0.02;
+      ctx.lineJoin = "round";
+
+      // Anses de la coupe
+      ctx.beginPath();
+      ctx.arc(cx - size * 0.11, cy - size * 0.03, size * 0.065, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx + size * 0.11, cy - size * 0.03, size * 0.065, -Math.PI * 0.5, Math.PI * 0.5);
+      ctx.stroke();
+
+      // Bol de la coupe
+      ctx.beginPath();
+      ctx.moveTo(cx - size * 0.11, cy - size * 0.11);
+      ctx.lineTo(cx + size * 0.11, cy - size * 0.11);
+      ctx.quadraticCurveTo(cx + size * 0.10, cy + size * 0.05, cx, cy + size * 0.07);
+      ctx.quadraticCurveTo(cx - size * 0.10, cy + size * 0.05, cx - size * 0.11, cy - size * 0.11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Pied et socle de la coupe
+      ctx.fillStyle = "#1d2038";
+      ctx.fillRect(cx - size * 0.02, cy + size * 0.07, size * 0.04, size * 0.06);
+      ctx.beginPath();
+      ctx.roundRect(cx - size * 0.08, cy + size * 0.125, size * 0.16, size * 0.035, size * 0.015);
+      ctx.fill();
+
+      // Étoile blanche sur la coupe
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `900 ${Math.round(size * 0.11)}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("★", cx, cy - size * 0.03);
+
+      // Bandeau texte "MixCup" en bas de l'icône
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `900 ${Math.round(size * 0.155)}px "Trebuchet MS", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText("MixCup", cx, size * 0.87);
+
+      return canvas.toDataURL("image/png");
+    }
+
+    function initAppBranding() {
+      try {
+        LOGO_DATA_URL = generateMixCupLogo(512);
+        const fav = document.getElementById("appFavicon");
+        const touch = document.getElementById("appTouchIcon");
+        if (fav) fav.href = LOGO_DATA_URL;
+        if (touch) touch.href = LOGO_DATA_URL;
+
+        const manifestObj = {
+          name: "MixCup – Tournoi EPS qui brasse",
+          short_name: "MixCup",
+          description: "Tournoi sportif scolaire avec brassage des équipes, timer et classement évolutif.",
+          start_url: window.location.href.split("#")[0],
+          display: "standalone",
+          background_color: "#7209b7",
+          theme_color: "#7209b7",
+          icons: [
+            {
+              src: LOGO_DATA_URL,
+              sizes: "512x512",
+              type: "image/png",
+              purpose: "any maskable"
+            }
+          ]
+        };
+
+        const blob = new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" });
+        const manifestEl = document.getElementById("appManifest");
+        if (manifestEl) manifestEl.href = URL.createObjectURL(blob);
+      } catch (e) {}
+    }
+
+    initAppBranding();
+
+    /* ---------- Configuration & État ---------- */
     const COURT_COLORS = ["#3a86ff", "#ff006e", "#06d6a0", "#7209b7", "#fb5607", "#118ab2", "#8338ec", "#ef476f"];
     const STARS = ["", "⭐", "⭐⭐", "⭐⭐⭐", "⭐⭐⭐⭐", "⭐⭐⭐⭐⭐"];
-    const STORAGE_KEY = "mixmatch_eps_v2";
+    const STORAGE_KEY = "mixcup_eps_v1";
 
     const DEFAULT_STATE = {
       players: [],      // { name: string, lv: 1..5 }
@@ -618,6 +779,12 @@
       cur: 0,           // tour affiché
       tab: "setup"      // "setup" | "games" | "rank" | "exp"
     };
+
+    let deferredInstallPrompt = null;
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
 
     let S = cloneDefault();
     loadState();
@@ -714,20 +881,17 @@
       return st;
     }
 
-    // Note continue entre 1.0 et 5.0 qui évolue avec les résultats en match
     function playerLevelScore(idx, st) {
       const p = S.players[idx] || { lv: 3 };
       const s = st[idx] || { pts: 0, pm: 0, pe: 0, j: 0 };
       const baseLv = Math.max(1, Math.min(5, p.lv || 3));
       if (s.j === 0) return baseLv;
 
-      // Performance par match : victoire=4 -> ~4.4★, nul=2 -> ~3.0★, défaite=1 -> ~1.6★ + bonus écart
-      const avgPts = s.pts / s.j; // entre 1 et 4
+      const avgPts = s.pts / s.j;
       const avgDiff = (s.pm - s.pe) / s.j;
       const diffBonus = Math.max(-0.6, Math.min(0.6, avgDiff * 0.12));
       const perfLevel = 1 + ((avgPts - 1) / 3) * 3.6 + diffBonus;
 
-      // Lissage progressif : le niveau initial pèse au début puis laisse place aux performances réelles
       const weightBase = 2;
       const blended = (baseLv * weightBase + perfLevel * s.j) / (weightBase + s.j);
       return Math.max(1, Math.min(5, blended));
@@ -798,7 +962,6 @@
       const hist = buildHistory();
       const st = computeStats();
 
-      // Priorité aux joueurs ayant joué le moins de matchs
       const allIdx = [...Array(n).keys()];
       const activeIds = allIdx
         .map((i) => ({ i, weight: hist.games[i] + Math.random() * 0.4 }))
@@ -819,7 +982,6 @@
         if (S.mode === "rand") {
           teams = chunk(shuffle(activeIds.slice()), k);
         } else if (S.mode === "eq") {
-          // Équilibrées entre elles : serpentin selon les étoiles évolutives
           const ordered = activeIds
             .slice()
             .sort((a, b) => (ratings[b] + (Math.random() - 0.5) * 0.45) - (ratings[a] + (Math.random() - 0.5) * 0.45));
@@ -832,7 +994,6 @@
           });
           shuffle(teams);
         } else {
-          // "in" : Équilibrées en leur sein : regroupement de joueurs de niveau proche
           const ordered = activeIds
             .slice()
             .sort((a, b) => (ratings[b] + (Math.random() - 0.5) * 0.35) - (ratings[a] + (Math.random() - 0.5) * 0.35));
@@ -841,7 +1002,6 @@
 
         let cost = 0;
 
-        // Éviter de remettre les mêmes coéquipiers ensemble
         teams.forEach((tm) => {
           for (let a = 0; a < tm.length; a++) {
             for (let b = a + 1; b < tm.length; b++) {
@@ -852,7 +1012,6 @@
           }
         });
 
-        // Éviter de rejouer contre les mêmes adversaires + respect du mode d'équilibrage
         for (let m = 0; m < courtsCount; m++) {
           const A = teams[2 * m];
           const B = teams[2 * m + 1];
@@ -988,7 +1147,7 @@
       else btn.textContent = "▶ Départ";
     }
 
-    /* ---------- QR Code de partage ---------- */
+    /* ---------- QR Code & Raccourci Écran d'accueil ---------- */
     function getShareUrl() {
       if (/^https?:/.test(window.location.protocol)) {
         return window.location.href.split("#")[0];
@@ -1021,9 +1180,9 @@
       document.getElementById("modal").innerHTML = `
         <div class="overlay">
           <div class="dialog">
-            <h2 style="margin:0 0 6px;justify-content:center">📱 Partager MixMatch</h2>
+            <h2 style="margin:0 0 6px;justify-content:center">📱 Partager MixCup</h2>
             <div id="qrContainer"></div>
-            <p class="muted" style="margin:6px 0">Scanne ce QR code avec l'appareil photo d'une autre tablette pour ouvrir l'application.</p>
+            <p class="muted" style="margin:6px 0">Scanne ce QR code avec l'appareil photo d'une autre tablette pour ouvrir <b>MixCup</b>.</p>
             <input type="text" id="qrUrlInput" value="${esc(url)}" oninput="renderQrCode(this.value)" style="width:100%;font-size:13px;margin-top:4px" placeholder="Adresse web de l'application">
             <div class="row">
               <button class="btn-pink" onclick="closeModal(false)">Fermer</button>
@@ -1032,6 +1191,36 @@
         </div>
       `;
       renderQrCode(url);
+    }
+
+    async function triggerNativeInstall() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      closeModal(false);
+    }
+
+    function openInstallModal() {
+      document.getElementById("modal").innerHTML = `
+        <div class="overlay">
+          <div class="dialog">
+            <img src="${LOGO_DATA_URL}" alt="Logo MixCup" style="width:76px;height:76px;border-radius:18px;border:3px solid var(--line);box-shadow:0 4px 0 var(--line);margin-bottom:6px">
+            <h2 style="margin:0 0 4px;justify-content:center">📲 Raccourci MixCup</h2>
+            <p class="muted" style="margin:0 0 8px">Installe l'icône <b>MixCup</b> sur l'écran d'accueil de ta tablette :</p>
+            ${deferredInstallPrompt ? `
+              <button class="btn-go btn-big" style="margin-bottom:8px;font-size:16px" onclick="triggerNativeInstall()">⚡ Installer MixCup maintenant</button>
+            ` : ""}
+            <div class="install-steps">
+              <p><b>🤖 Tablette Android (Chrome) :</b><br>Appuie sur le menu <b>⋮</b> en haut à droite → <b>« Ajouter à l'écran d'accueil »</b> (ou <i>« Installer l'application »</i>).</p>
+              <p><b>🍎 iPad (Safari) :</b><br>Appuie sur le bouton <b>Partager ⬆️</b> → <b>« Sur l'écran d'accueil »</b> → <b>Ajouter</b>.</p>
+            </div>
+            <div class="row">
+              <button class="btn-pink" onclick="closeModal(false)">Fermer</button>
+            </div>
+          </div>
+        </div>
+      `;
     }
 
     /* ---------- Actions ---------- */
@@ -1243,7 +1432,7 @@
         doc.setTextColor(255, 255, 255);
         doc.setFont("helvetica", "bold");
         doc.setFontSize(19);
-        doc.text("MixMatch EPS - Resultats du tournoi", 10, 14.5);
+        doc.text("MixCup EPS - Resultats du tournoi", 10, 14.5);
         doc.setFontSize(10);
         doc.text(dateFr, pageW - 10, 14.5, { align: "right" });
 
@@ -1350,7 +1539,7 @@
           y += 3;
         });
 
-        doc.save(`mixmatch-resultats-${stamp}.pdf`);
+        doc.save(`mixcup-resultats-${stamp}.pdf`);
         if (msg) msg.textContent = "✅ Le fichier PDF a bien été téléchargé !";
       } catch (e) {
         if (msg) msg.textContent = "Erreur lors de la création du PDF.";
@@ -1392,10 +1581,14 @@
 
       return `
         <div class="hero">
-          <h1>🔀 Mix<span style="color:var(--pink)">Match</span> 🏆</h1>
+          <div class="hero-top">
+            <img src="${LOGO_DATA_URL}" alt="Logo MixCup" class="hero-logo">
+            <h1>Mix<span style="color:var(--pink)">Cup</span></h1>
+          </div>
           <div class="hero-actions">
             <span class="badge">Tournoi EPS • On change d'équipe à chaque match</span>
             <button class="btn-warn" style="padding:4px 10px;font-size:13px" onclick="openQrModal()">📱 QR Code</button>
+            <button class="btn-pur" style="padding:4px 10px;font-size:13px" onclick="openInstallModal()">📲 Écran d'accueil</button>
           </div>
         </div>
 
