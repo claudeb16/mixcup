@@ -314,12 +314,12 @@
     }
 
     .chip .lv-btn {
-      padding: 2px 7px;
+      padding: 2px 8px;
       font-size: 11px;
       border-width: 2px;
       box-shadow: none;
-      background: var(--warn);
-      color: #1d2038;
+      background: #1d2038;
+      color: #ffd166;
       border-radius: 999px;
       letter-spacing: -1px;
     }
@@ -663,7 +663,6 @@
   <div id="modal"></div>
 
   <script>
-    /* ---------- Génération du Logo MixCup (Favicon + Icône écran d'accueil + Manifeste) ---------- */
     let LOGO_DATA_URL = "";
 
     function generateMixCupLogo(size = 512) {
@@ -779,21 +778,20 @@
 
     initAppBranding();
 
-    /* ---------- Configuration & État ---------- */
     const COURT_COLORS = ["#3a86ff", "#ff006e", "#06d6a0", "#7209b7", "#fb5607", "#118ab2", "#8338ec", "#ef476f"];
     const STARS = ["", "⭐", "⭐⭐", "⭐⭐⭐", "⭐⭐⭐⭐", "⭐⭐⭐⭐⭐"];
     const STORAGE_KEY = "mixcup_eps_v1";
 
     const DEFAULT_STATE = {
-      players: [],      // { name: string, lv: 1..5 }
-      k: 4,             // joueurs par équipe
-      courts: 2,        // nombre de terrains
-      rounds: 6,        // nombre de tours prévus
-      minutes: 5,       // minutes par match (0 = sans timer)
-      mode: "rand",     // "rand" | "eq" | "in"
-      R: [],            // [{ m: [{ a: [], b: [], sa: null, sb: null }], rest: [] }]
-      cur: 0,           // tour affiché
-      tab: "setup"      // "setup" | "games" | "rank" | "exp"
+      players: [],
+      k: 4,
+      courts: 2,
+      rounds: 6,
+      minutes: 5,
+      mode: "rand",
+      R: [],
+      cur: 0,
+      tab: "setup"
     };
 
     let deferredInstallPrompt = null;
@@ -843,14 +841,12 @@
     const playerCount = () => S.players.length;
     const activeCourts = () => Math.min(S.courts, Math.floor(playerCount() / (2 * S.k)));
 
-    /* ---------- Calcul du nombre exact de tours possibles sans répéter de coéquipiers ---------- */
     function computeExactMaxRounds() {
       const n = playerCount();
       const k = S.k;
       const courts = activeCourts();
       if (courts < 1 || n < 2 * k) return null;
 
-      // En 1c1 : chaque joueur joue contre chacun des (n-1) autres -> n-1 tours si n pair, n tours si n impair
       if (k === 1) {
         const totalPairs = (n * (n - 1)) / 2;
         const pairsPerRound = courts;
@@ -859,26 +855,18 @@
         return Math.floor(totalPairs / pairsPerRound);
       }
 
-      // Pour k >= 2 : chaque équipe de k joueurs consomme C(k, 2) paires de coéquipiers distinctes
       const totalPairs = (n * (n - 1)) / 2;
       const teamsPerRound = 2 * courts;
       const pairsPerRound = teamsPerRound * ((k * (k - 1)) / 2);
       if (pairsPerRound <= 0) return null;
 
-      // Borne théorique par élève : chacun ne peut jouer au plus qu'avec floor((n-1)/(k-1)) groupes disjoints de coéquipiers
       const maxRoundsPerPlayer = Math.floor((n - 1) / (k - 1));
       const slotsPerRound = teamsPerRound * k;
       const maxByPlayerCapacity = Math.floor((n * maxRoundsPerPlayer) / slotsPerRound);
       const maxByPairs = Math.floor(totalPairs / pairsPerRound);
 
       let exact = Math.min(maxByPlayerCapacity, maxByPairs);
-
-      // Correction des cas classiques impossibles en combinatoire (ex: problème de Kirkman / paires)
-      if (n === 2 * k && k % 2 === 1 && exact === Math.floor((n - 1) / (k - 1))) {
-        // Ex: 6 joueurs en 3c3 -> C(6,3)/2 = 10 compositions possibles (avec 1 coéquipier commun)
-        if (n === 6 && k === 3) return 10;
-      }
-
+      if (n === 6 && k === 3) return 10;
       return exact >= 1 ? exact : null;
     }
 
@@ -903,7 +891,6 @@
       return res;
     }
 
-    /* ---------- Statistiques & niveau évolutif (1 à 5 étoiles) ---------- */
     function computeStats() {
       const st = S.players.map(() => ({
         pts: 0, pm: 0, pe: 0, j: 0, v: 0, n: 0, d: 0
@@ -1012,7 +999,6 @@
       return h;
     }
 
-    /* ---------- Génération d'un tour ---------- */
     function generateRound() {
       const n = playerCount();
       const k = S.k;
@@ -1115,7 +1101,6 @@
       S.R.push({ m: matches, rest });
     }
 
-    /* ---------- Timer avec bip sonore ---------- */
     let timer = { rem: 0, running: false, id: null, finished: false };
     let audioCtx = null;
 
@@ -1210,7 +1195,6 @@
       else btn.textContent = "▶ Départ";
     }
 
-    /* ---------- QR Code & Raccourci Écran d'accueil ---------- */
     function getShareUrl() {
       if (/^https?:/.test(window.location.protocol)) {
         return window.location.href.split("#")[0];
@@ -1286,7 +1270,6 @@
       `;
     }
 
-    /* ---------- Actions ---------- */
     function adjustSetting(key, delta, min, max) {
       S[key] = Math.max(min, Math.min(max, S[key] + delta));
       if (key === "minutes") resetTimer();
@@ -1463,7 +1446,6 @@
       render();
     }
 
-    /* ---------- Export uniquement en PDF ---------- */
     function downloadPdf() {
       const msg = document.getElementById("exportMsg");
       if (!window.jspdf || !window.jspdf.jsPDF) {
@@ -1606,7 +1588,6 @@
       }
     }
 
-    /* ---------- Vues ---------- */
     function renderStepper(key, label, min, max, sub = "", extraHtml = "") {
       const displayVal = key === "minutes" && S[key] === 0 ? "OFF" : S[key];
       return `
