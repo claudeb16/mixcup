@@ -13,8 +13,6 @@
   <link rel="icon" id="appFavicon" type="image/png">
   <link rel="apple-touch-icon" id="appTouchIcon">
   <link rel="manifest" id="appManifest">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root {
       --bg1: #ffbe0b;
@@ -115,6 +113,19 @@
       border-radius: 999px;
       font-size: 13px;
       font-weight: 800;
+      border: 2px solid var(--line);
+    }
+
+    .offline-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--ok);
+      color: #072b22;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 900;
       border: 2px solid var(--line);
     }
 
@@ -364,7 +375,7 @@
       font-weight: 900;
     }
 
-    .round-bar button {
+    .round-bar > button {
       width: 44px;
       height: 44px;
       padding: 0;
@@ -609,7 +620,7 @@
       border: 3px solid var(--line);
       border-radius: 20px;
       padding: 16px;
-      max-width: 400px;
+      max-width: 420px;
       width: 100%;
       box-shadow: 0 6px 0 var(--line);
       text-align: center;
@@ -635,24 +646,32 @@
       margin: 6px 0;
     }
 
-    #qrContainer {
-      background: #ffffff;
-      padding: 12px;
-      border-radius: 14px;
-      border: 3px solid var(--line);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 226px;
-      min-height: 226px;
-      margin: 6px 0;
-    }
-
     @media (max-width: 480px) {
       h1 { font-size: 25px; }
       .timer-digits { font-size: 32px; }
       .score-box input { width: 42px; height: 42px; font-size: 19px; }
       .team { font-size: 13px; padding: 6px; }
+    }
+
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        padding: 0 !important;
+      }
+      .bottom-nav, .hero-actions, button, input[type="text"], .no-print {
+        display: none !important;
+      }
+      .card, .match-card {
+        box-shadow: none !important;
+        border: 1.5px solid #333 !important;
+        break-inside: avoid;
+      }
+      .score-box input {
+        border: none !important;
+        width: auto !important;
+        height: auto !important;
+      }
     }
   </style>
 </head>
@@ -663,6 +682,7 @@
   <div id="modal"></div>
 
   <script>
+    /* ---------- 1. Logo MixCup + Manifeste PWA intégré ---------- */
     let LOGO_DATA_URL = "";
 
     function generateMixCupLogo(size = 512) {
@@ -744,7 +764,9 @@
       return canvas.toDataURL("image/png");
     }
 
-    function initAppBranding() {
+    let OFFLINE_READY = false;
+
+    function initAppBrandingAndOffline() {
       try {
         LOGO_DATA_URL = generateMixCupLogo(512);
         const fav = document.getElementById("appFavicon");
@@ -752,11 +774,13 @@
         if (fav) fav.href = LOGO_DATA_URL;
         if (touch) touch.href = LOGO_DATA_URL;
 
+        const baseUrl = window.location.href.split("#")[0];
         const manifestObj = {
           name: "MixCup – Tournoi EPS qui brasse",
           short_name: "MixCup",
-          description: "Tournoi sportif scolaire avec brassage des équipes, timer et classement évolutif.",
-          start_url: window.location.href.split("#")[0],
+          description: "Tournoi sportif scolaire 100% hors ligne avec brassage des équipes, timer et classement évolutif.",
+          start_url: baseUrl,
+          scope: "./",
           display: "standalone",
           background_color: "#7209b7",
           theme_color: "#7209b7",
@@ -774,10 +798,51 @@
         const manifestEl = document.getElementById("appManifest");
         if (manifestEl) manifestEl.href = URL.createObjectURL(blob);
       } catch (e) {}
+
+      if ("serviceWorker" in navigator && /^https?:/.test(window.location.protocol)) {
+        const swCode = `
+          const CACHE_NAME = "mixcup-offline-v1";
+          self.addEventListener("install", (event) => {
+            self.skipWaiting();
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.addAll(["./", self.registration.scope]).catch(() => {}))
+            );
+          });
+          self.addEventListener("activate", (event) => {
+            event.waitUntil(self.clients.claim());
+          });
+          self.addEventListener("fetch", (event) => {
+            if (event.request.method !== "GET") return;
+            event.respondWith(
+              caches.match(event.request).then((cached) => {
+                const networkFetch = fetch(event.request).then((response) => {
+                  if (response && response.status === 200) {
+                    const copy = response.clone();
+                    caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+                  }
+                  return response;
+                }).catch(() => cached);
+                return cached || networkFetch;
+              })
+            );
+          });
+        `;
+        try {
+          const swBlob = new Blob([swCode], { type: "application/javascript" });
+          const swUrl = URL.createObjectURL(swBlob);
+          navigator.serviceWorker.register(swUrl).then(() => {
+            OFFLINE_READY = true;
+            render();
+          }).catch(() => {});
+        } catch (e) {}
+      } else if (window.location.protocol === "file:") {
+        OFFLINE_READY = true;
+      }
     }
 
-    initAppBranding();
+    initAppBrandingAndOffline();
 
+    /* ---------- 2. Configuration & État ---------- */
     const COURT_COLORS = ["#3a86ff", "#ff006e", "#06d6a0", "#7209b7", "#fb5607", "#118ab2", "#8338ec", "#ef476f"];
     const STARS = ["", "⭐", "⭐⭐", "⭐⭐⭐", "⭐⭐⭐⭐", "⭐⭐⭐⭐⭐"];
     const STORAGE_KEY = "mixcup_eps_v1";
@@ -798,6 +863,7 @@
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
+      render();
     });
 
     let S = cloneDefault();
@@ -1101,6 +1167,7 @@
       S.R.push({ m: matches, rest });
     }
 
+    /* ---------- 3. Timer 100% hors ligne (Web Audio API) ---------- */
     let timer = { rem: 0, running: false, id: null, finished: false };
     let audioCtx = null;
 
@@ -1195,51 +1262,7 @@
       else btn.textContent = "▶ Départ";
     }
 
-    function getShareUrl() {
-      if (/^https?:/.test(window.location.protocol)) {
-        return window.location.href.split("#")[0];
-      }
-      return "https://";
-    }
-
-    function renderQrCode(text) {
-      const container = document.getElementById("qrContainer");
-      if (!container) return;
-      container.innerHTML = "";
-      if (typeof QRCode === "undefined") {
-        container.innerHTML = `<span class="muted" style="padding:12px">QR code indisponible hors connexion.</span>`;
-        return;
-      }
-      try {
-        new QRCode(container, {
-          text: text || " ",
-          width: 200,
-          height: 200,
-          correctLevel: QRCode.CorrectLevel.M
-        });
-      } catch (e) {
-        container.innerHTML = `<span class="muted" style="padding:12px">Lien invalide pour le QR code.</span>`;
-      }
-    }
-
-    function openQrModal() {
-      const url = getShareUrl();
-      document.getElementById("modal").innerHTML = `
-        <div class="overlay">
-          <div class="dialog">
-            <h2 style="margin:0 0 6px;justify-content:center">📱 Partager MixCup</h2>
-            <div id="qrContainer"></div>
-            <p class="muted" style="margin:6px 0">Scanne ce QR code avec l'appareil photo d'une autre tablette pour ouvrir <b>MixCup</b>.</p>
-            <input type="text" id="qrUrlInput" value="${esc(url)}" oninput="renderQrCode(this.value)" style="width:100%;font-size:13px;margin-top:4px" placeholder="Adresse web de l'application">
-            <div class="row">
-              <button class="btn-pink" onclick="closeModal(false)">Fermer</button>
-            </div>
-          </div>
-        </div>
-      `;
-      renderQrCode(url);
-    }
-
+    /* ---------- 4. Raccourci Écran d'accueil & Guide Tablettes ---------- */
     async function triggerNativeInstall() {
       if (!deferredInstallPrompt) return;
       deferredInstallPrompt.prompt();
@@ -1249,18 +1272,24 @@
     }
 
     function openInstallModal() {
+      const isLocalFile = window.location.protocol === "file:";
       document.getElementById("modal").innerHTML = `
         <div class="overlay">
           <div class="dialog">
             <img src="${LOGO_DATA_URL}" alt="Logo MixCup" style="width:76px;height:76px;border-radius:18px;border:3px solid var(--line);box-shadow:0 4px 0 var(--line);margin-bottom:6px">
-            <h2 style="margin:0 0 4px;justify-content:center">📲 Raccourci MixCup</h2>
-            <p class="muted" style="margin:0 0 8px">Installe l'icône <b>MixCup</b> sur l'écran d'accueil de ta tablette :</p>
+            <h2 style="margin:0 0 4px;justify-content:center">📲 Raccourci Écran d'accueil</h2>
+            <p class="muted" style="margin:0 0 8px">Installe l'icône <b>MixCup</b> sur l'écran d'accueil de la tablette pour l'utiliser <b>100 % hors ligne</b> :</p>
             ${deferredInstallPrompt ? `
               <button class="btn-go btn-big" style="margin-bottom:8px;font-size:16px" onclick="triggerNativeInstall()">⚡ Installer MixCup maintenant</button>
             ` : ""}
             <div class="install-steps">
+              ${isLocalFile ? `
+                <p><b>⚠️ Fichier ouvert en local (file://) :</b><br>Pour créer un raccourci d'application plein écran sur Android ou iPad, ouvre d'abord ce fichier hébergé en <b>https://</b> (ex. GitHub Pages / Netlify) avec le Wi-Fi activé, installe le raccourci, puis coupe le Wi-Fi : l'appli restera en cache hors ligne !</p>
+              ` : `
+                <p><b>✅ Cache hors ligne prêt !</b></p>
+              `}
               <p><b>🤖 Tablette Android (Chrome) :</b><br>Appuie sur le menu <b>⋮</b> en haut à droite → <b>« Ajouter à l'écran d'accueil »</b> (ou <i>« Installer l'application »</i>).</p>
-              <p><b>🍎 iPad (Safari) :</b><br>Appuie sur le bouton <b>Partager ⬆️</b> → <b>« Sur l'écran d'accueil »</b> → <b>Ajouter</b>.</p>
+              <p><b>🍎 iPad (Safari) :</b><br>Appuie sur <b>Partager ⬆️</b> → <b>« Sur l'écran d'accueil »</b> → <b>Ajouter</b>.</p>
             </div>
             <div class="row">
               <button class="btn-pink" onclick="closeModal(false)">Fermer</button>
@@ -1270,6 +1299,57 @@
       `;
     }
 
+    /* ---------- 4b. Mode Plein Écran (Fullscreen API) ---------- */
+    function isFullscreen() {
+      return Boolean(
+        document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        document.mozFullScreenElement ||
+        document.msFullscreenElement
+      );
+    }
+
+    async function toggleFullscreen() {
+      try {
+        if (!isFullscreen()) {
+          const el = document.documentElement;
+          if (el.requestFullscreen) {
+            await el.requestFullscreen();
+          } else if (el.webkitRequestFullscreen) {
+            await el.webkitRequestFullscreen();
+          } else if (el.msRequestFullscreen) {
+            await el.msRequestFullscreen();
+          }
+        } else {
+          if (document.exitFullscreen) {
+            await document.exitFullscreen();
+          } else if (document.webkitExitFullscreen) {
+            await document.webkitExitFullscreen();
+          } else if (document.msExitFullscreen) {
+            await document.msExitFullscreen();
+          }
+        }
+      } catch (e) {
+        openModal(
+          "Le plein écran automatique n'est pas autorisé sur ce navigateur.<br><br><b>Astuce :</b> utilise le menu <b>⋮</b> de Chrome ou appuie sur <b>F11</b> sur ordinateur.",
+          null,
+          "OK"
+        );
+      }
+      updateFullscreenButtons();
+    }
+
+    function updateFullscreenButtons() {
+      const active = isFullscreen();
+      document.querySelectorAll(".fs-toggle-btn").forEach((btn) => {
+        btn.textContent = active ? "🗗 Quitter plein écran" : "⛶ Plein écran";
+      });
+    }
+
+    document.addEventListener("fullscreenchange", updateFullscreenButtons);
+    document.addEventListener("webkitfullscreenchange", updateFullscreenButtons);
+
+    /* ---------- 5. Actions ---------- */
     function adjustSetting(key, delta, min, max) {
       S[key] = Math.max(min, Math.min(max, S[key] + delta));
       if (key === "minutes") resetTimer();
@@ -1446,148 +1526,7 @@
       render();
     }
 
-    function downloadPdf() {
-      const msg = document.getElementById("exportMsg");
-      if (!window.jspdf || !window.jspdf.jsPDF) {
-        if (msg) msg.textContent = "Le module PDF n'a pas pu se charger (vérifie la connexion internet).";
-        return;
-      }
-
-      try {
-        const { jsPDF } = window.jspdf;
-        const doc = new jsPDF({ unit: "mm", format: "a4" });
-        const pageW = 210;
-        const now = new Date();
-        const dateFr = now.toLocaleDateString("fr-FR");
-        const stamp = now.toISOString().slice(0, 10);
-        const st = computeStats();
-        const standings = getSortedStandings(st);
-
-        let y = 32;
-        const ensureSpace = (neededHeight) => {
-          if (y + neededHeight > 285) {
-            doc.addPage();
-            y = 16;
-          }
-        };
-
-        doc.setFillColor(114, 9, 183);
-        doc.rect(0, 0, pageW, 22, "F");
-        doc.setTextColor(255, 255, 255);
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(19);
-        doc.text("MixCup EPS - Resultats du tournoi", 10, 14.5);
-        doc.setFontSize(10);
-        doc.text(dateFr, pageW - 10, 14.5, { align: "right" });
-
-        doc.setTextColor(29, 32, 56);
-        doc.setFontSize(13);
-        doc.setFont("helvetica", "bold");
-        doc.text("Classement general", 10, y);
-        y += 4;
-
-        const colsX = [14, 22, 82, 102, 114, 126, 138, 150, 168, 188];
-        const drawRow = (values, fillRgb, isBold) => {
-          ensureSpace(7);
-          if (fillRgb) {
-            doc.setFillColor(fillRgb[0], fillRgb[1], fillRgb[2]);
-            doc.rect(10, y, pageW - 20, 6.5, "F");
-          }
-          doc.setFont("helvetica", isBold ? "bold" : "normal");
-          doc.setFontSize(9);
-          values.forEach((val, colIdx) => {
-            doc.text(String(val), colsX[colIdx], y + 4.5, {
-              align: colIdx === 1 ? "left" : "center"
-            });
-          });
-          y += 6.5;
-        };
-
-        drawRow(["#", "Joueur", "Niv.", "PTS", "J", "V", "N", "D", "Marques", "Diff"], [255, 209, 102], true);
-
-        standings.forEach((row, idx) => {
-          const diffStr = row.diff > 0 ? `+${row.diff}` : String(row.diff);
-          drawRow(
-            [idx + 1, row.p.name, `${row.stars}/5`, row.pts, row.j, row.v, row.n, row.d, row.pm, diffStr],
-            idx % 2 === 1 ? [243, 244, 255] : null,
-            false
-          );
-        });
-
-        y += 3;
-        doc.setFontSize(8);
-        doc.setFont("helvetica", "normal");
-        doc.setTextColor(92, 98, 133);
-        doc.text("Bareme : Victoire = 4 pts | Egalite = 2 pts | Defaite = 1 pt. Niv. = niveau evolutif (1 a 5).", 10, y);
-        y += 9;
-
-        ensureSpace(14);
-        doc.setTextColor(29, 32, 56);
-        doc.setFontSize(13);
-        doc.setFont("helvetica", "bold");
-        doc.text("Detail des matchs", 10, y);
-        y += 6;
-
-        S.R.forEach((round, rIdx) => {
-          ensureSpace(15);
-          doc.setFontSize(11);
-          doc.setFont("helvetica", "bold");
-          doc.setTextColor(114, 9, 183);
-          doc.text(`Tour ${rIdx + 1}`, 10, y);
-          doc.setTextColor(29, 32, 56);
-          y += 5;
-
-          round.m.forEach((m, mIdx) => {
-            const teamAStr = m.a.map((i) => `${S.players[i]?.name || ""} (${effectiveStars(i, st)}*)`).join(", ");
-            const teamBStr = m.b.map((i) => `${S.players[i]?.name || ""} (${effectiveStars(i, st)}*)`).join(", ");
-            const linesA = doc.splitTextToSize(teamAStr, 76);
-            const linesB = doc.splitTextToSize(teamBStr, 76);
-            const rowH = Math.max(linesA.length, linesB.length) * 4.2 + 2.5;
-
-            ensureSpace(rowH);
-            doc.setFontSize(9);
-            doc.setFont("helvetica", "bold");
-            doc.text(`T${mIdx + 1}`, 10, y + 3.5);
-
-            doc.setFont("helvetica", "normal");
-            doc.setTextColor(58, 134, 255);
-            doc.text(linesA, 20, y + 3.5);
-
-            doc.setTextColor(29, 32, 56);
-            doc.setFont("helvetica", "bold");
-            const scoreStr = (m.sa == null || m.sb == null) ? "- : -" : `${m.sa} - ${m.sb}`;
-            doc.text(scoreStr, 105, y + 3.5, { align: "center" });
-
-            doc.setFont("helvetica", "normal");
-            doc.setTextColor(255, 107, 53);
-            doc.text(linesB, 118, y + 3.5);
-
-            doc.setTextColor(29, 32, 56);
-            y += rowH;
-          });
-
-          if (round.rest.length) {
-            const restStr = "Repos / arbitrage : " + round.rest.map((i) => S.players[i]?.name || "").join(", ");
-            const restLines = doc.splitTextToSize(restStr, 180);
-            ensureSpace(restLines.length * 4 + 2);
-            doc.setFontSize(8.5);
-            doc.setFont("helvetica", "italic");
-            doc.setTextColor(92, 98, 133);
-            doc.text(restLines, 12, y + 3);
-            doc.setTextColor(29, 32, 56);
-            y += restLines.length * 4 + 2;
-          }
-
-          y += 3;
-        });
-
-        doc.save(`mixcup-resultats-${stamp}.pdf`);
-        if (msg) msg.textContent = "✅ Le fichier PDF a bien été téléchargé !";
-      } catch (e) {
-        if (msg) msg.textContent = "Erreur lors de la création du PDF.";
-      }
-    }
-
+    /* ---------- 6. Vues ---------- */
     function renderStepper(key, label, min, max, sub = "", extraHtml = "") {
       const displayVal = key === "minutes" && S[key] === 0 ? "OFF" : S[key];
       return `
@@ -1646,7 +1585,8 @@
           </div>
           <div class="hero-actions">
             <span class="badge">Tournoi EPS • On change d'équipe à chaque match</span>
-            <button class="btn-warn" style="padding:4px 10px;font-size:13px" onclick="openQrModal()">📱 QR Code</button>
+            <span class="offline-pill">✈ 100 % Hors ligne</span>
+            <button class="btn-go fs-toggle-btn" style="padding:4px 10px;font-size:13px" onclick="toggleFullscreen()">⛶ Plein écran</button>
             <button class="btn-pur" style="padding:4px 10px;font-size:13px" onclick="openInstallModal()">📲 Écran d'accueil</button>
           </div>
         </div>
@@ -1733,7 +1673,10 @@
       return `
         <div class="round-bar">
           <button onclick="goRound(-1)" ${S.cur === 0 ? "disabled" : ""}>◀</button>
-          <h2>Tour ${S.cur + 1} / ${S.rounds}</h2>
+          <div style="text-align:center">
+            <h2>Tour ${S.cur + 1} / ${S.rounds}</h2>
+            <button class="btn-go fs-toggle-btn" style="padding:3px 9px;font-size:12px;margin-top:4px;width:auto;height:auto" onclick="toggleFullscreen()">⛶ Plein écran</button>
+          </div>
           <button onclick="goRound(1)" ${isLast ? "disabled" : ""}>▶</button>
         </div>
 
@@ -1828,24 +1771,8 @@
           </div>
           <p class="muted" style="margin:8px 0 0">PTS = points du classement (4/2/1) · Les ⭐ évoluent selon les résultats de chacun.</p>
         </div>
-      `;
-    }
 
-    function renderExport() {
-      const scoredCount = S.R.reduce((acc, r) => acc + r.m.filter((m) => m.sa != null && m.sb != null).length, 0);
-      const totalMatches = S.R.reduce((acc, r) => acc + r.m.length, 0);
-
-      return `
-        <div class="card">
-          <h2>📥 Télécharger les résultats (PDF)</h2>
-          <p class="muted" style="margin:0 0 10px">${S.R.length} tour(s) joué(s) · ${scoredCount}/${totalMatches} match(s) avec score saisi.</p>
-          <button class="btn-big btn-go" onclick="downloadPdf()">📄 Télécharger le PDF des résultats</button>
-          <div class="info-box" id="exportMsg" style="margin:10px 0 0">
-            Le fichier PDF contient le classement complet (avec les niveaux en étoiles) et le détail de tous les matchs.
-          </div>
-        </div>
-
-        <div class="card">
+        <div class="card no-print">
           <h2>Gestion du tournoi</h2>
           <div class="row">
             <button class="btn-warn" onclick="resetKeepPlayers()">↻ Nouveau tournoi (mêmes joueurs)</button>
@@ -1861,15 +1788,13 @@
       let content = "";
       if (S.tab === "setup") content = renderSetup();
       else if (S.tab === "games") content = renderGames();
-      else if (S.tab === "rank") content = renderStandings();
-      else content = renderExport();
+      else content = renderStandings();
 
       const nav = S.R.length ? `
         <div class="bottom-nav">
           <button class="${S.tab === "setup" ? "active" : ""}" onclick="switchTab('setup')">⚙ Réglages</button>
           <button class="${S.tab === "games" ? "active" : ""}" onclick="switchTab('games')">⚽ Matchs</button>
           <button class="${S.tab === "rank" ? "active" : ""}" onclick="switchTab('rank')">🏆 Classement</button>
-          <button class="${S.tab === "exp" ? "active" : ""}" onclick="switchTab('exp')">📄 PDF</button>
         </div>
       ` : "";
 
@@ -1879,6 +1804,7 @@
         if (!timer.rem && !timer.finished) timer.rem = S.minutes * 60;
         updateTimerUI();
       }
+      updateFullscreenButtons();
     }
 
     resetTimer();
